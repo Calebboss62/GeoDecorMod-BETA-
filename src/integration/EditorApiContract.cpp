@@ -1,9 +1,8 @@
-// Compile-time compatibility contract for the Geometry Dash 2.2081 editor APIs.
+// Compile-time contract for the APIs selected for the Android64 editor path.
 //
-// This file deliberately has no runtime behavior. It makes the Android64 build
-// fail early if the selected Geode SDK stops exposing an API that GeoDecor's
-// preview/apply/undo integration is designed to use. It does not by itself
-// prove runtime placement or undo behavior; those still require an in-game test.
+// IMPORTANT: a requires-expression only checks that a declaration exists. It
+// does not prove that a non-rebound function has an Android link address.
+// The API availability decisions are documented in docs/ANDROID_EDITOR_API_AUDIT.md.
 
 #include <Geode/Geode.hpp>
 
@@ -11,71 +10,52 @@
 
 namespace {
 
-// Preview can be rendered in the editor's object-layer coordinate space without
-// inserting temporary GameObjects into the level's object/undo collections.
+// A read-only preview can live under the editor's object layer without adding
+// preview nodes to the level's GameObject collection or undo history.
 static_assert(requires(LevelEditorLayer* editor) {
     static_cast<cocos2d::CCNode*>(editor->m_objectLayer);
-}, "LevelEditorLayer must expose its object layer for a read-only preview overlay.");
+}, "LevelEditorLayer must expose its object layer for a detached preview overlay.");
 
 static_assert(requires(cocos2d::CCDrawNode* draw, cocos2d::CCPoint point,
                        cocos2d::ccColor4F color) {
     draw->drawDot(point, 4.f, color);
-}, "CCDrawNode::drawDot must be available for preview placement markers.");
+}, "CCDrawNode::drawDot must be available for preview markers.");
 
-// In the 2.2081 bindings ObjectToolbox exposes an ID -> frame map and
-// intKeyToFrame(). There is no frameToKey() member in this version.
-// Keep the map type check explicit so the runtime catalog can enumerate IDs
-// without guessing IDs from sprite-frame names.
-static_assert(requires(ObjectToolbox* toolbox) {
-    { toolbox->m_allKeys } -> std::same_as<gd::map<int, gd::string>&>;
-}, "ObjectToolbox::m_allKeys must expose the 2.2081 object-ID/frame map.");
-
-static_assert(requires(ObjectToolbox* toolbox, int objectID) {
-    { toolbox->intKeyToFrame(objectID) } -> std::same_as<char const*>;
-}, "ObjectToolbox::intKeyToFrame must map an object ID to its sprite frame.");
-
-static_assert(requires(int objectID) {
-    { GameObject::createWithKey(objectID) } -> std::same_as<GameObject*>;
-}, "GameObject::createWithKey must be available for catalog classification.");
-
+// Android 2.2081 exposes the GameObject flags and type field used to reject
+// gameplay-affecting objects. Read the field directly; do not depend on
+// GameObject::getType() having a separately linked Android symbol.
 static_assert(requires(GameObject* object) {
-    object->firstSetup();
-    object->customSetup();
-    { object->getType() } -> std::same_as<GameObjectType>;
-    { object->getType() == GameObjectType::Decoration } -> std::same_as<bool>;
+    object->m_objectType;
+    object->m_isDecoration;
     object->m_isTrigger;
     object->m_isColorTrigger;
     object->m_isSpawnOrderTrigger;
     object->m_isStartPos;
-    object->m_isDecoration;
-}, "GameObject setup/type/flags must be available for gameplay-safe preview filtering.");
+}, "GameObject must expose the fields required for decoration-only filtering.");
 
-// These are the native editor insertion and history APIs. The apply path should
-// use the editor's own creation/paste flow, not mutate m_objects or level strings.
-static_assert(requires(LevelEditorLayer* editor, int objectID,
-                       cocos2d::CCPoint position) {
-    { editor->createObject(objectID, position, false) } -> std::same_as<GameObject*>;
-}, "LevelEditorLayer::createObject(int, CCPoint, bool) must be available.");
+// The Android binding marks objectFromVector as Rebinded. This is the supported
+// candidate-inspection entry point to investigate; its lifetime and side effects
+// still require an Android runtime test before it is used in the catalog.
+static_assert(requires(gd::vector<gd::string>& values,
+                       gd::vector<void*>& exists,
+                       GJBaseGameLayer* layer) {
+    { GameObject::objectFromVector(values, exists, layer, false) }
+        -> std::same_as<GameObject*>;
+}, "GameObject::objectFromVector must expose the Android 2.2081 signature.");
 
+// This method is Android-rebound, but it inserts GameObjects into the editor.
+// It is not a preview API and must never be called by Preview/Clear Preview.
 static_assert(requires(LevelEditorLayer* editor, gd::string const& data) {
     { editor->createObjectsFromString(data, false, false) }
         -> std::same_as<cocos2d::CCArray*>;
-}, "LevelEditorLayer::createObjectsFromString must be available.");
+}, "LevelEditorLayer::createObjectsFromString must expose the Android signature.");
 
-static_assert(requires(LevelEditorLayer* editor,
-                       gd::vector<gd::string>& values,
-                       gd::vector<void*>& exists) {
-    { editor->addObjectFromVector(values, exists) } -> std::same_as<GameObject*>;
-}, "LevelEditorLayer::addObjectFromVector must be available.");
-
-static_assert(requires(LevelEditorLayer* editor, UndoObject* undo) {
-    { editor->addToUndoList(undo, false) } -> std::same_as<void>;
-    { editor->undoLastAction() } -> std::same_as<void>;
-    { editor->redoLastAction() } -> std::same_as<void>;
-}, "Native editor undo/redo methods must be available.");
-
+// EditorUI::pasteObjects is Android-rebound. Passing noUndo=false is the
+// intended native grouped-undo route for the future Apply Decorations action.
+// It must remain isolated from the read-only preview path.
 static_assert(requires(EditorUI* ui, gd::string data) {
-    { ui->pasteObjects(data, false, false) } -> std::same_as<cocos2d::CCArray*>;
-}, "EditorUI::pasteObjects(gd::string, bool, bool) must be available for grouped native undo.");
+    { ui->pasteObjects(data, false, false) }
+        -> std::same_as<cocos2d::CCArray*>;
+}, "EditorUI::pasteObjects must expose the Android grouped-paste signature.");
 
 } // namespace
