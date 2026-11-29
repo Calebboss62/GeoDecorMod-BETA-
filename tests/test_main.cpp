@@ -1,6 +1,6 @@
-
 #include "DecorationPlanner.hpp"
 #include "DecorationEngine.hpp"
+#include "DecorationPreview.hpp"
 #include "LevelString.hpp"
 #include "ThemeAnalyzer.hpp"
 #include "BlockDNA.hpp"
@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -16,7 +17,7 @@ using namespace geodecor;
 #define CHECK(condition) do { \
     if (!(condition)) { \
         std::cerr << __FILE__ << ':' << __LINE__ \
-                  << ": CHECK failed: " << #condition << '\n'; \
+                  << ": CHECK failed: " << #condition << std::endl; \
         std::exit(EXIT_FAILURE); \
     } \
 } while (false)
@@ -151,11 +152,45 @@ int main() {
     CHECK(generation.skippedInvalidSources == 0);
     CHECK(!generation.modifiesLevel);
 
-   for (const auto& decoration : generation.decorations) {
-    (void)decoration;
-    CHECK(decoration.decorationObjectId == 700);
-    CHECK(decoration.sourceObjectId > 0);
-}
+    for (const auto& decoration : generation.decorations) {
+        CHECK(decoration.decorationObjectId == 700);
+        CHECK(decoration.sourceObjectId > 0);
+    }
+
+    // Preview snapshot validates proposal/source identity and remains read-only.
+    const auto preview = buildDecorationPreview(parsed.document, generation);
+    CHECK(preview.sourceObjectCount == 3);
+    CHECK(preview.examinedSources == generation.examinedSources);
+    CHECK(preview.proposedDecorations == 3);
+    CHECK(preview.rejectedStaleProposals == 0);
+    CHECK(preview.blockedByClearance == 0);
+    CHECK(preview.skippedInvalidSources == 0);
+    CHECK(preview.markers.size() == 3);
+    CHECK(!preview.modifiesLevel);
+    CHECK(parsed.document.objects.size() == 3);
+    CHECK(parsed.document.objects[0].integer(1).value_or(-1) == 1);
+    CHECK(parsed.document.objects[1].integer(1).value_or(-1) == 899);
+    CHECK(parsed.document.objects[2].integer(1).value_or(-1) == 1);
+
+    for (const auto& marker : preview.markers) {
+        CHECK(marker.decorationObjectId == 700);
+        CHECK(marker.sourceObjectId > 0);
+        CHECK(std::isfinite(marker.x));
+        CHECK(std::isfinite(marker.y));
+    }
+
+    // Stale or malformed proposals are rejected before reaching an editor renderer.
+    auto staleGeneration = generation;
+    staleGeneration.decorations[0].sourceObjectId = 12345;
+    staleGeneration.decorations[1].sourceObjectIndex = parsed.document.objects.size() + 1;
+    staleGeneration.decorations[2].x = std::numeric_limits<double>::quiet_NaN();
+    staleGeneration.decorations.push_back({0, 1, 0, 50.0, 50.0});
+
+    const auto stalePreview = buildDecorationPreview(parsed.document, staleGeneration);
+    CHECK(stalePreview.proposedDecorations == 0);
+    CHECK(stalePreview.markers.empty());
+    CHECK(stalePreview.rejectedStaleProposals == 4);
+    CHECK(!stalePreview.modifiesLevel);
 
     // Invalid clearance must safely produce no decorations.
     auto invalidGeneration = generateDecorationProposals(
