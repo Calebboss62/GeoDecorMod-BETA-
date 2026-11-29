@@ -17,7 +17,7 @@ using namespace geodecor;
 #define CHECK(condition) do { \
     if (!(condition)) { \
         std::cerr << __FILE__ << ':' << __LINE__ \
-                  << ": CHECK failed: " << #condition << '\\n'; \
+                  << ": CHECK failed: " << #condition << std::endl; \
         std::exit(EXIT_FAILURE); \
     } \
 } while (false)
