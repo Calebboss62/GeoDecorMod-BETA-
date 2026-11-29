@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.21)
 
 project(GeoDecorStudio VERSION 0.2.0 LANGUAGES CXX)
@@ -23,6 +22,7 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/EditorApiContract.cpp
     src/core/DecorationPlanner.cpp
     src/core/DecorationEngine.cpp
+    src/core/DecorationPreview.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
