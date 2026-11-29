@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.20)
 project(GeoDecorCoreTests LANGUAGES CXX)
 
@@ -12,6 +11,7 @@ add_executable(geodecor-core-tests
     ../src/core/BlockDNA.cpp
     ../src/core/DecorationPlanner.cpp
     ../src/core/DecorationEngine.cpp
+    ../src/core/DecorationPreview.cpp
 )
 
 target_include_directories(geodecor-core-tests PRIVATE ../src/core)
