@@ -9,6 +9,7 @@ Official sources:
 - https://github.com/geode-sdk/bindings/blob/main/bindings/2.2091/GeometryDash.bro
 - https://github.com/geode-sdk/bindings/blob/main/bindings/2.2091/inline/LevelEditorLayer.cpp
 - https://github.com/geode-sdk/bindings/blob/main/bindings/2.2091/inline/EditorUI.cpp
+- https://github.com/geode-sdk/bindings/blob/main/bindings/2.2091/Cocos2d.bro
 
 ## Critical Android64 finding
 
@@ -30,13 +31,15 @@ The 2.2091 inline implementations also place several editor helpers behind Windo
 | API | 2.2091 binding platforms | Android64 conclusion |
 |---|---|---|
 | `LevelEditorLayer::getAllObjects()` | Windows, macOS, Apple Silicon, iOS | No Android address; do not call from the live scanner |
-| `MenuLayer::init()` | Windows, macOS, Apple Silicon, iOS | Virtual hook is not confirmed for Android64 |
-| `EditorUI::init(LevelEditorLayer*)` | Windows, macOS, Apple Silicon, iOS | Non-virtual hook has no Android address; the draggable editor-button entry point is not verified |
+| `MenuLayer::init()` | Windows, macOS, Apple Silicon, iOS | No Android address; no longer used as the entry hook |
+| `EditorUI::init(LevelEditorLayer*)` | Windows, macOS, Apple Silicon, iOS | No Android address; no longer used as the entry hook |
+| `CCLayer::onEnter()` | macOS, Apple Silicon, iOS | Virtual Cocos2d lifecycle method; no Android address listed, so the current vtable-hook strategy still needs on-device verification |
 
 The live scanner has been removed from the Android UI. Its button now explains that
-scanning is deferred. The menu/editor hook points are still present as experimental
-integration, but their Android runtime behavior is not verified; a green compile
-does not prove that either hook is installed or called on-device.
+scanning is deferred. The direct `MenuLayer::init` and `EditorUI::init` hooks were
+replaced with one `CCLayer::onEnter` virtual override that identifies those layer
+types with `typeinfo_cast`. This is a candidate vtable-based entry strategy, not
+a verified Android hook. A green compile does not prove that it is called on-device.
 
 ## Consequence for the current implementation PR
 
