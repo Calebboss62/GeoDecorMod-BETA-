@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "name": "Neon City",
+  "theme": {
+    "background": { "r": 8, "g": 12, "b": 42 },
+    "ground": { "r": 12, "g": 30, "b": 72 },
+    "primary": { "r": 20, "g": 220, "b": 255 },
+    "secondary": { "r": 210, "g": 70, "b": 255 },
+    "backgroundTexture": 3,
+    "groundTexture": 2,
+    "objectCount": 0,
+    "width": 0,
+    "height": 0,
+    "objectsPer1000Units": 0,
+    "averageSaturation": 0.72,
+    "averageLuminance": 0.24,
+    "visualStyle": "dark neon",
+    "density": "unknown",
+    "atmosphere": "dark",
+    "glowSignal": "reference preset; actual glow requires sprite metadata",
+    "mostUsedChannels": [1, 2, 3],
+    "explicitTriggerColorCount": 0,
+    "glowDisabledObjectCount": 0
+  },
+  "settings": {
+    "blockSet": "details",
+    "style": "glow",
+    "intensity": "medium",
+    "glowEnabled": true
+  },
+  "assets": [
+    {
+      "objectId": 700,
+      "style": "glow",
+      "category": "detail",
+      "offsetX": 12,
+      "offsetY": 28,
+      "clearanceRadius": 18,
+      "requiresGlow": true,
+      "imageFile": "assets/glow/edge.png"
+    }
+  ]
+}
