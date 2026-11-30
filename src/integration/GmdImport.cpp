@@ -155,10 +155,9 @@ geode::Result<std::string> extractEncodedLevelString(std::string plist) {
     tinyxml2::XMLDocument document;
     const auto parseResult = document.Parse(plist.c_str(), plist.size());
     if (parseResult != tinyxml2::XML_SUCCESS) {
-        const char* error = document.ErrorStr();
         return geode::Err(
-            std::string("Could not parse the level plist XML: ") +
-            (error ? error : "unknown XML error")
+            "Could not parse the level plist XML (tinyxml2 error code " +
+            std::to_string(static_cast<int>(parseResult)) + ")."
         );
     }
 
