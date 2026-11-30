@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#10152f"/><stop offset="1" stop-color="#302054"/></linearGradient>
+  <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9af8ff"/><stop offset="1" stop-color="#4cb9f0"/></linearGradient>
+  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#45d9df"/><stop offset="1" stop-color="#2488d9"/></linearGradient>
+  <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a77aff"/><stop offset="1" stop-color="#6252d6"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#4264b6" stop-opacity=".32"/><stop offset="1" stop-color="#4264b6" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="1280" height="720" fill="url(#bg)"/>
+ <circle cx="930" cy="355" r="380" fill="url(#halo)"/>
+ <g stroke="#a8bfff" stroke-opacity=".09" stroke-width="2">
+  <path d="M0 120h1280M0 240h1280M0 360h1280M0 480h1280M0 600h1280"/>
+  <path d="M80 0v720M200 0v720M320 0v720M440 0v720M560 0v720M680 0v720M800 0v720M920 0v720M1040 0v720M1160 0v720"/>
+ </g>
+ <g transform="translate(735 128) scale(1.08)" stroke="#e7fdff" stroke-width="9" stroke-linejoin="round">
+  <path d="M0 136 168 40l168 96-168 96z" fill="url(#a)"/>
+  <path d="M0 136v199l168 98V232z" fill="url(#b)"/>
+  <path d="M336 136v199l-168 98V232z" fill="url(#c)"/>
+  <g fill="none" stroke="#efffff" stroke-opacity=".72" stroke-width="6" stroke-linecap="round"><path d="m58 136 110-63 110 63"/><path d="M168 232v149"/><path d="m32 184 110 64v98"/><path d="m304 184-110 64v98"/></g>
+ </g>
+ <path d="M1080 130 1094 169l39 14-39 14-14 39-14-39-39-14 39-14z" fill="#ffe27a"/>
+ <circle cx="1130" cy="537" r="23" fill="#ff74ca" stroke="#ffd4ef" stroke-width="6"/>
+ <text x="92" y="275" fill="#f4f7ff" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="800" letter-spacing="2">GEODECOR</text>
+ <text x="96" y="350" fill="#8ef0f3" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" letter-spacing="8">STUDIO</text>
+ <rect x="96" y="390" width="86" height="8" rx="4" fill="#ff74ca"/>
+ <text x="96" y="463" fill="#cbd4f4" font-family="Arial, Helvetica, sans-serif" font-size="25" letter-spacing=".5">Thoughtful decoration for Geometry Dash</text>
+ <text x="96" y="505" fill="#98a7d4" font-family="Arial, Helvetica, sans-serif" font-size="20">Preview  •  Place  •  Undo</text>
+</svg>

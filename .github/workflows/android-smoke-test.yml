@@ -1,13 +1,15 @@
-name: GeoDecor Studio Android64 build
+name: GeoDecor Studio Android64 build for Geometry Dash 2.2091
 
 on:
   push:
     branches: [ main, "codex/**" ]
   workflow_dispatch:
+  pull_request:
+    branches: [ main ]
 
 jobs:
   core-tests:
-    name: Portable theme-analysis tests
+    name: Portable C++20 core and placement tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +21,7 @@ jobs:
         run: ctest --test-dir build-tests --output-on-failure
 
   android64:
-    name: Build for Geometry Dash Android 2.2081
+    name: Build for Geometry Dash Android 2.2091
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
