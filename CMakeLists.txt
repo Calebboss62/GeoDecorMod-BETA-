@@ -19,10 +19,12 @@ add_library(${PROJECT_NAME} SHARED
     src/core/LevelString.cpp
     src/core/ThemeAnalyzer.cpp
     src/core/BlockDNA.cpp
-    src/integration/GmdImport.cpp
     src/core/DecorationPlanner.cpp
     src/core/DecorationEngine.cpp
+    src/core/DecorationTemplate.cpp
     src/core/PlacementTransaction.cpp
+    src/integration/GmdImport.cpp
+    src/integration/TemplateJson.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
