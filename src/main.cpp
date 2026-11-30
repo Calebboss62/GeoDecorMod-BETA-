@@ -404,7 +404,7 @@ protected:
             if(!o) continue;
             auto p=o->getPosition();
             auto token=reinterpret_cast<std::size_t>(o);
-            if(!m_transactionStore && m_transactionStore->transaction.record({token,o->m_objectID,p.x,p.y})){m_editorLayer->removeObject(o,true);continue;}
+            if(!m_transactionStore || !m_transactionStore->transaction.record({token,o->m_objectID,p.x,p.y})){m_editorLayer->removeObject(o,true);continue;}
             o->retain(); m_transactionStore->objects.push_back(o); ++count;
         }
         geode::createQuickPopup("GeoDecor Applied",fmt::format("{} decoration objects added.",count),"OK",nullptr,nullptr);
