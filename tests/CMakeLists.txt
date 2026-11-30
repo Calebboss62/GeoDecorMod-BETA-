@@ -24,3 +24,12 @@ endif()
 
 enable_testing()
 add_test(NAME geodecor-core-tests COMMAND geodecor-core-tests)
+
+add_executable(geodecor-placement-tests placement_transaction_tests.cpp ../src/core/PlacementTransaction.cpp)
+target_include_directories(geodecor-placement-tests PRIVATE ../src/core)
+if (MSVC)
+    target_compile_options(geodecor-placement-tests PRIVATE /W4 /WX)
+else()
+    target_compile_options(geodecor-placement-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME geodecor-placement-tests COMMAND geodecor-placement-tests)
