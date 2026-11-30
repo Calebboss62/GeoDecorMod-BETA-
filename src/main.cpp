@@ -241,7 +241,7 @@ protected:
 
         menu->setPosition({
             centerX,
-            centerY - 15.f
+            centerY + 20.f
         });
 
         m_mainLayer->addChild(menu);
