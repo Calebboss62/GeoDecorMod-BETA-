@@ -28,7 +28,7 @@ std::string lowerExtension(const std::filesystem::path& path) {
     return extension;
 }
 
-geode::Result<std::string> inflateBytes(const ByteVector& compressed) {
+geode::Result<std::string> inflateBytes(std::string_view compressed) {
     if (compressed.empty())
         return geode::Err("Compressed level data is empty.");
     if (compressed.size() > kMaxInputBytes)
@@ -79,7 +79,11 @@ geode::Result<std::string> readLevelPlist(
         auto read = file::readBinary(geodePath);
         if (!read)
             return geode::Err(read.unwrapErr().toString());
-        return inflateBytes(read.unwrap());
+        const auto& bytes = read.unwrap();
+        return inflateBytes(std::string_view(
+            reinterpret_cast<const char*>(bytes.data()),
+            bytes.size()
+        ));
     }
 
     if (extension == ".gmd2") {
