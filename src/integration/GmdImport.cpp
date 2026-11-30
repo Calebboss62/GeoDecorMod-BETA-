@@ -36,7 +36,7 @@ geode::Result<std::string> inflateBytes(std::string_view compressed) {
 
     unsigned char* uncompressed = nullptr;
     const auto size = ZipUtils::ccInflateMemory(
-        const_cast<unsigned char*>(compressed.data()),
+        const_cast<unsigned char*>(reinterpret_cast<const unsigned char*>(compressed.data())),
         static_cast<unsigned long>(compressed.size()),
         &uncompressed
     );
