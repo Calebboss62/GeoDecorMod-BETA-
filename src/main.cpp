@@ -303,6 +303,13 @@ protected:
         scan->setPosition({0.f, -123.f});
         menu->addChild(scan);
 
+        auto apply = makeButton("Apply Decorations", menu_selector(GeoDecorWorkspace::onApply));
+        apply->setPosition({0.f, -157.f}); menu->addChild(apply);
+        auto cancel = makeButton("Cancel Preview", menu_selector(GeoDecorWorkspace::onCancelPreview));
+        cancel->setPosition({0.f, -191.f}); menu->addChild(cancel);
+        auto undo = makeButton("Undo GeoDecor", menu_selector(GeoDecorWorkspace::onUndo));
+        undo->setPosition({0.f, -225.f}); menu->addChild(undo);
+
         updateStatus();
 
         return true;
@@ -431,10 +438,8 @@ protected:
             "Block DNA matching: IMPLEMENTED\n"
             "Reference matching: IMPLEMENTED\n"
             "Live editor scanning: READY\n"
-            "Decoration placement: NOT ACTIVE YET\n\n"
-            "The scanner can inspect actual objects "
-            "in your open Geometry Dash level.\n\n"
-            "Scanning does not modify your level.";
+            "Decoration proposals use existing decoration IDs.\n"
+            "Preview is temporary; Apply adds editor objects.";
 
         geode::createQuickPopup(
             "Decoration Planner",
