@@ -1,11 +1,13 @@
-# GeoDecor Studio v0.3.0
+# GeoDecor Studio
 
-**Automatically analyze Geometry Dash levels and build toward amazing custom decorations!**
+**Analyze Geometry Dash levels and build toward custom decorations.**
 
-[⬇️ DOWNLOAD GEODE MOD](https://github.com/Calebboss62/GeoDecorMod-BETA-/releases/latest)
+[⬇️ DOWNLOAD ANDROID64 TEST BUILD](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions/runs/46499209397)
 
-**Platform:** Geometry Dash 2.2081 (Android64)  
-**Mod loader:** Geode 5.11.2
+**Target:** Geometry Dash 2.2091 (Android64)  
+**Mod loader:** Geode 6.0.0
+
+> This is a development test build, not a published Geode release. The Android64 package built successfully in CI, but has not yet been tested in-game.
 
 ## Current features
 
@@ -19,28 +21,28 @@
 
 ## Safety
 
-The current analysis engine reads level data without editing, deleting, or rearranging gameplay objects.
+The analysis engine reads level data without editing, deleting, or rearranging gameplay objects. Editor placement behavior still needs in-game testing before it can be considered verified.
+
+## Installation for Android testing
+
+1. Open the [Android64 test build workflow](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions/runs/46499209397).
+2. In the **Artifacts** section, download **GeoDecorStudio-Android64**.
+3. Extract the ZIP archive and locate the `.geode` file.
+4. On your Android device, open Geode and install/import the `.geode` file using Geode's mod interface. If needed, place it in Geode's mods folder.
+5. Restart Geometry Dash if Geode asks, then try the mod and share any errors or screenshots.
+
+The workflow artifact is temporary and may expire. Check the [build history](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions) for a newer test package if it is unavailable.
 
 ## What's coming next
 
-- Automatic level decoration.
 - Custom decoration templates.
 - JSON template import/export.
 - Theme presets and mixing tools.
-- Decoration preview.
-- Undo and redo.
 - More advanced glow and visual-style analysis.
-
-## Installation
-
-1. Download the latest release above.
-2. Extract the downloaded ZIP.
-3. Locate the `.geode` file.
-4. Install it using Geode on a compatible Geometry Dash installation.
 
 ## Building
 
-This project includes a GitHub Actions workflow that runs portable tests and builds the Android64 Geode package.
+The GitHub Actions workflow runs the portable C++20 tests and builds the Android64 Geode package.
 
 [View build history](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions)
 
