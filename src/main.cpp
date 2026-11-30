@@ -362,7 +362,7 @@ protected:
             if(ids.insert(o->m_objectID).second)
                 refs.push_back({o->m_objectID,"Editor object","solid","",{"solid"}});
             if(o->m_objectType==GameObjectType::Decoration && assetIds.insert(o->m_objectID).second)
-                assets.push_back({o->m_objectID,geodecor::DecorationStyle::Modern,"detail",0.0,48.0,36.0,false});
+                assets.push_back({o->m_objectID,geodecor::DecorationStyle::Modern,"detail",0.0,48.0,36.0,false,""});
         }
         geodecor::DecorationSettings s;
         s.blockSet=static_cast<geodecor::BlockSet>(m_blockSet);
