@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Calebboss62/GeoDecorMod-BETA-/blob/main/docs/decoration-template.schema.json",
+  "title": "GeoDecor Studio Decoration Template",
+  "description": "Versioned, portable theme and decoration-catalog format. PNG paths are relative to the template asset directory.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "name", "theme", "settings", "assets"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "background", "ground", "primary", "secondary",
+        "backgroundTexture", "groundTexture", "objectCount",
+        "width", "height", "objectsPer1000Units",
+        "averageSaturation", "averageLuminance",
+        "visualStyle", "density", "atmosphere", "glowSignal",
+        "mostUsedChannels", "explicitTriggerColorCount",
+        "glowDisabledObjectCount"
+      ],
+      "properties": {
+        "background": { "$ref": "#/$defs/colorOrNull" },
+        "ground": { "$ref": "#/$defs/colorOrNull" },
+        "primary": { "$ref": "#/$defs/colorOrNull" },
+        "secondary": { "$ref": "#/$defs/colorOrNull" },
+        "backgroundTexture": { "type": "integer", "minimum": -1 },
+        "groundTexture": { "type": "integer", "minimum": -1 },
+        "objectCount": { "type": "integer", "minimum": 0 },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "objectsPer1000Units": { "type": "number", "minimum": 0 },
+        "averageSaturation": { "type": "number", "minimum": 0, "maximum": 1 },
+        "averageLuminance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "visualStyle": { "type": "string", "maxLength": 80 },
+        "density": { "type": "string", "maxLength": 80 },
+        "atmosphere": { "type": "string", "maxLength": 80 },
+        "glowSignal": { "type": "string", "maxLength": 160 },
+        "mostUsedChannels": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 999 }
+        },
+        "explicitTriggerColorCount": { "type": "integer", "minimum": 0 },
+        "glowDisabledObjectCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockSet", "style", "intensity", "glowEnabled"],
+      "properties": {
+        "blockSet": { "enum": ["all", "solid", "glow", "slopes", "details"] },
+        "style": { "enum": ["modern", "glow", "tech", "simple", "effect-heavy"] },
+        "intensity": { "enum": ["light", "medium", "heavy"] },
+        "glowEnabled": { "type": "boolean" }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/asset" }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["r", "g", "b"],
+      "properties": {
+        "r": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "g": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "b": { "type": "integer", "minimum": 0, "maximum": 255 }
+      }
+    },
+    "colorOrNull": {
+      "oneOf": [
+        { "$ref": "#/$defs/color" },
+        { "type": "null" }
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectId", "style", "category", "offsetX", "offsetY",
+        "clearanceRadius", "requiresGlow", "imageFile"
+      ],
+      "properties": {
+        "objectId": { "type": "integer", "minimum": 1 },
+        "style": { "enum": ["modern", "glow", "tech", "simple", "effect-heavy"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "offsetX": { "type": "number", "minimum": -2048, "maximum": 2048 },
+        "offsetY": { "type": "number", "minimum": -2048, "maximum": 2048 },
+        "clearanceRadius": { "type": "number", "minimum": 0, "maximum": 512 },
+        "requiresGlow": { "type": "boolean" },
+        "imageFile": {
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^(|[A-Za-z0-9_. -]+(/[A-Za-z0-9_. -]+)*\\\\.png)$"
+        }
+      }
+    }
+  }
+}
