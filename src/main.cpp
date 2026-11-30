@@ -6,7 +6,6 @@
 #include <Geode/cocos/touch_dispatcher/CCTouchDelegateProtocol.h>
 #include <Geode/cocos/touch_dispatcher/CCTouchDispatcher.h>
 #include "core/LevelString.hpp"
-#include "core/BlockDNA.hpp"
 #include "core/DecorationPlanner.hpp"
 #include "core/DecorationEngine.hpp"
 
@@ -17,126 +16,6 @@
 #include <vector>
 
 using namespace geode::prelude;
-
-// ============================================================
-// LIVE BLOCK CATALOG POPUP
-// ============================================================
-
-class GeoDecorBlockCatalogPopup : public geode::Popup {
-protected:
-    bool init(
-        const std::vector<geodecor::BlockDNAEntry>& entries,
-        std::size_t totalObjects,
-        std::size_t invalidObjects
-    ) {
-        if (!geode::Popup::init(360.f, 290.f))
-            return false;
-
-        this->setTitle("Live Block Catalog");
-
-        const auto size = m_mainLayer->getContentSize();
-        const auto summaryText = fmt::format(
-            "{} objects  |  {} unique IDs  |  {} skipped",
-            totalObjects,
-            entries.size(),
-            invalidObjects
-        );
-
-        auto summary = CCLabelBMFont::create(
-            summaryText.c_str(),
-            "bigFont.fnt"
-        );
-        if (summary) {
-            summary->setScale(0.34f);
-            summary->setAlignment(kCCTextAlignmentCenter);
-            summary->setPosition({size.width / 2.f, size.height - 42.f});
-            m_mainLayer->addChild(summary);
-        }
-
-        // Geode's ScrollLayer clips long lists and supports touch scrolling.
-        auto scroll = geode::ScrollLayer::create(
-            CCSize{size.width - 36.f, size.height - 86.f}
-        );
-        if (!scroll)
-            return false;
-
-        scroll->setPosition({18.f, 18.f});
-        m_mainLayer->addChild(scroll);
-
-        scroll->m_contentLayer->setContentWidth(scroll->getContentWidth());
-        scroll->m_contentLayer->setLayout(
-            geode::ScrollLayer::createDefaultListLayout(4.f)
-        );
-
-        if (entries.empty()) {
-            auto emptyLabel = CCLabelBMFont::create(
-                "No valid object IDs were found.",
-                "bigFont.fnt"
-            );
-            if (emptyLabel) {
-                emptyLabel->setScale(0.42f);
-                scroll->m_contentLayer->addChild(emptyLabel);
-            }
-        }
-        else {
-            for (const auto& entry : entries) {
-                const auto rowText = fmt::format(
-                    "Object ID: {}    Count: {}",
-                    entry.objectId,
-                    entry.count
-                );
-
-                auto row = CCLabelBMFont::create(
-                    rowText.c_str(),
-                    "bigFont.fnt"
-                );
-                if (!row)
-                    continue;
-
-                row->setScale(0.42f);
-                row->setAnchorPoint({0.f, 0.5f});
-                scroll->m_contentLayer->addChild(row);
-            }
-        }
-
-        scroll->m_contentLayer->updateLayout();
-
-        // Keep short inventories top-aligned; longer inventories scroll from the top.
-        if (scroll->m_contentLayer->getContentHeight() < scroll->getContentHeight()) {
-            const float difference =
-                scroll->getContentHeight() - scroll->m_contentLayer->getContentHeight();
-            scroll->m_contentLayer->setContentHeight(scroll->getContentHeight());
-
-            for (auto child : CCArrayExt<CCNode*>(scroll->m_contentLayer->getChildren())) {
-                child->setPositionY(child->getPositionY() + difference);
-            }
-        }
-
-        const float scrollRange = std::max(
-            0.f,
-            scroll->m_contentLayer->getContentHeight() - scroll->getContentHeight()
-        );
-        scroll->m_contentLayer->setPositionY(-scrollRange);
-
-        return true;
-    }
-
-public:
-    static GeoDecorBlockCatalogPopup* create(
-        const std::vector<geodecor::BlockDNAEntry>& entries,
-        std::size_t totalObjects,
-        std::size_t invalidObjects
-    ) {
-        auto ret = new GeoDecorBlockCatalogPopup();
-        if (ret && ret->init(entries, totalObjects, invalidObjects)) {
-            ret->autorelease();
-            return ret;
-        }
-
-        CC_SAFE_DELETE(ret);
-        return nullptr;
-    }
-};
 
 // ============================================================
 // GeoDecor Studio Workspace
@@ -150,7 +29,6 @@ protected:
     bool m_glow = true;
 
     CCLabelBMFont* m_status = nullptr;
-    LevelEditorLayer* m_editorLayer = nullptr;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -203,8 +81,7 @@ protected:
         );
     }
 
-    bool init(LevelEditorLayer* editorLayer) {
-        m_editorLayer = editorLayer;
+    bool init() {
         if (!geode::Popup::init(360.f, 390.f))
             return false;
 
@@ -291,8 +168,8 @@ protected:
 
         // NEW: Live level scanner.
         auto scan = makeButton(
-            "Scan Current Level",
-            menu_selector(GeoDecorWorkspace::onScanLevel)
+            "Live Scan: Android API Pending",
+            menu_selector(GeoDecorWorkspace::onScanPending)
         );
 
         scan->setPosition({0.f, -123.f});
@@ -355,7 +232,7 @@ protected:
             "Planner foundation: READY\n\n"
             "Block DNA matching: IMPLEMENTED\n"
             "Reference matching: IMPLEMENTED\n"
-            "Live editor scanning: READY\n"
+            "Live editor scanning: DEFERRED (Android API audit)\n"
             "Decoration proposals use existing decoration IDs.\n"
             "Android object preview and Apply are disabled pending a verified insertion API.\n"
             "No editor objects are created or changed.";
@@ -373,119 +250,25 @@ protected:
     // LIVE LEVEL SCANNER
     // ========================================================
 
-    void onScanLevel(CCObject*) {
-        if (!m_editorLayer) {
-            geode::createQuickPopup(
-                "No Open Level",
-                "Open GeoDecor Studio from inside "
-                "the Geometry Dash level editor "
-                "to scan a level.",
-                "Back",
-                nullptr,
-                nullptr
-            );
-
-            return;
-        }
-
-        auto objects = m_editorLayer->getAllObjects();
-
-        if (!objects) {
-            geode::createQuickPopup(
-                "Scan Failed",
-                "Geometry Dash did not provide "
-                "the current level object list.",
-                "Back",
-                nullptr,
-                nullptr
-            );
-
-            return;
-        }
-
-        geodecor::LevelDocument liveLevel;
-        std::size_t invalidObjects = 0;
-
-        // Read every object in the editor.
-        for (unsigned int i = 0; i < objects->count(); i++) {
-            auto object = static_cast<GameObject*>(
-                objects->objectAtIndex(i)
-            );
-
-            if (!object) {
-                continue;
-            }
-
-            int objectId = object->m_objectID;
-
-            if (objectId <= 0) {
-                invalidObjects++;
-                continue;
-            }
-
-            auto position = object->getPosition();
-
-geodecor::LevelObject levelObject;
-levelObject.properties[1] = std::to_string(objectId);
-levelObject.properties[2] = std::to_string(position.x);
-levelObject.properties[3] = std::to_string(position.y);
-
-liveLevel.objects.push_back(std::move(levelObject));
-
-
-        }
-
-        // Use the shared BlockDNA analyzer for the live level inventory.
-        const auto dnaReport = geodecor::analyzeBlockDNA(liveLevel);
-        const std::size_t totalObjects = dnaReport.totalObjects;
-
-        // Sort catalog entries by frequency, then by object ID.
-        auto ranked = dnaReport.entries;
-        std::sort(
-            ranked.begin(),
-            ranked.end(),
-            [](const auto& a, const auto& b) {
-                if (a.count != b.count)
-                    return a.count > b.count;
-
-                return a.objectId < b.objectId;
-            }
-        );
-
-        // Open the full, scrollable catalog instead of truncating the scan to ten IDs.
-        auto catalog = GeoDecorBlockCatalogPopup::create(
-            ranked,
-            totalObjects,
-            invalidObjects
-        );
-
-        if (catalog) {
-            catalog->show();
-        }
-        else {
-            geode::createQuickPopup(
-                "Catalog Error",
-                "The Live Block Catalog could not be created.",
-                "Back",
-                nullptr,
-                nullptr
-            );
-        }
-
-        log::info(
-            "GeoDecor scanned {} objects across {} unique IDs.",
-            totalObjects,
-            dnaReport.entries.size()
+    void onScanPending(CCObject*) {
+        geode::createQuickPopup(
+            "Live Scan Deferred",
+            "The official Geometry Dash 2.2091 Android64 bindings do not expose "
+            "LevelEditorLayer::getAllObjects(). Calling it from the editor UI "
+            "would not be safe to assume. Live object inventory is disabled "
+            "until an Android-supported object-list route is verified. "
+            "Your level is not changed.",
+            "Back",
+            nullptr,
+            nullptr
         );
     }
 
 public:
-    static GeoDecorWorkspace* create(
-        LevelEditorLayer* editorLayer
-    ) {
+    static GeoDecorWorkspace* create() {
         auto ret = new GeoDecorWorkspace();
 
-        if (ret && ret->init(editorLayer)) {
+        if (ret && ret->init()) {
             ret->autorelease();
             return ret;
         }
@@ -499,10 +282,8 @@ public:
 // OPEN WORKSPACE
 // ============================================================
 
-static void openGeoDecorStudio(
-    LevelEditorLayer* editorLayer = nullptr
-) {
-    if (auto popup = GeoDecorWorkspace::create(editorLayer)) {
+static void openGeoDecorStudio() {
+    if (auto popup = GeoDecorWorkspace::create()) {
         popup->show();
     }
 }
@@ -552,7 +333,6 @@ class GeoDecorDraggableButton :
 protected:
     ButtonSprite* m_button = nullptr;
 
-    LevelEditorLayer* m_editorLayer = nullptr;
 
     CCPoint m_touchStart = CCPointZero;
     CCPoint m_startPosition = CCPointZero;
@@ -589,9 +369,7 @@ protected:
     }
 
 public:
-    static GeoDecorDraggableButton* create(
-        LevelEditorLayer* editorLayer
-    ) {
+    static GeoDecorDraggableButton* create() {
         auto ret = new GeoDecorDraggableButton();
 
         if (ret && ret->init(editorLayer)) {
@@ -603,11 +381,9 @@ public:
         return nullptr;
     }
 
-    bool init(LevelEditorLayer* editorLayer) {
+    bool init() {
         if (!CCNode::init())
             return false;
-
-        m_editorLayer = editorLayer;
 
         m_button = ButtonSprite::create("GeoDecor");
 
@@ -745,7 +521,7 @@ public:
         m_dragging = false;
 
         if (!m_moved) {
-            openGeoDecorStudio(m_editorLayer);
+            openGeoDecorStudio();
         }
 
         auto pos = this->getPosition();
@@ -776,7 +552,7 @@ class $modify(GeoDecorStudioEditorUI, EditorUI) {
             return false;
 
         auto button =
-            GeoDecorDraggableButton::create(editorLayer);
+            GeoDecorDraggableButton::create();
 
         if (button) {
             button->setID("geodecor-draggable-button");
