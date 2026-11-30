@@ -16,6 +16,8 @@ struct DecorationAsset {
     double offsetY = 30.0;
     double clearanceRadius = 12.0;
     bool requiresGlow = false;
+    // Optional relative PNG reference; it never substitutes for objectId.
+    std::string imageFile;
 };
 
 struct GeneratedDecoration {
