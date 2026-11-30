@@ -25,11 +25,24 @@ The following declarations exist in the 2.2091 binding file, but their address l
 
 The 2.2091 inline implementations also place several editor helpers behind Windows/iOS compile guards. Those implementations are not an Android fallback.
 
+## Additional Android inventory and entry-point findings
+
+| API | 2.2091 binding platforms | Android64 conclusion |
+|---|---|---|
+| `LevelEditorLayer::getAllObjects()` | Windows, macOS, Apple Silicon, iOS | No Android address; do not call from the live scanner |
+| `MenuLayer::init()` | Windows, macOS, Apple Silicon, iOS | Virtual hook is not confirmed for Android64 |
+| `EditorUI::init(LevelEditorLayer*)` | Windows, macOS, Apple Silicon, iOS | Non-virtual hook has no Android address; the draggable editor-button entry point is not verified |
+
+The live scanner has been removed from the Android UI. Its button now explains that
+scanning is deferred. The menu/editor hook points are still present as experimental
+integration, but their Android runtime behavior is not verified; a green compile
+does not prove that either hook is installed or called on-device.
+
 ## Consequence for the current implementation PR
 
 The earlier editor prototype called `GameObject::createWithKey` for preview/candidate inspection and `LevelEditorLayer::createObject` to apply objects. Both routes are absent from the Android64 address lists.
 
-Those calls have now been removed from the reachable editor UI path. The current Android editor popup is limited to settings, a plan-information summary, and read-only object inventory. It does not create, preview, apply, or undo level objects.
+Those calls have now been removed from the reachable editor UI path. The current Android editor popup is limited to settings and a plan-information summary. Live object inventory is also disabled because `LevelEditorLayer::getAllObjects()` has no Android64 address. It does not create, preview, apply, or undo level objects.
 
 **Do not reintroduce or enable those routes for Android.** A successful Android64 compile proves compilation/linking of that configuration, not that an absent platform binding can safely execute at runtime.
 
