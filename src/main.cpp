@@ -144,6 +144,25 @@ public:
 // GeoDecor Studio Workspace
 // ============================================================
 
+class GeoDecorTransactionStore : public CCNode {
+public:
+    geodecor::PlacementTransaction transaction;
+    std::vector<GameObject*> objects;
+    ~GeoDecorTransactionStore() override {
+        for (auto object : objects) if (object) object->release();
+    }
+    static GeoDecorTransactionStore* create() {
+        auto ret = new GeoDecorTransactionStore();
+        if (ret && ret->init()) {
+            ret->setID("geodecor-transaction-store");
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
 class GeoDecorWorkspace : public geode::Popup {
 protected:
     int m_blockSet = 0;
@@ -154,7 +173,7 @@ protected:
     CCLabelBMFont* m_status = nullptr;
     LevelEditorLayer* m_editorLayer = nullptr;
     CCNode* m_previewLayer = nullptr;
-    geodecor::PlacementTransaction m_transaction;
+    GeoDecorTransactionStore* m_transactionStore = nullptr;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -209,6 +228,13 @@ protected:
 
     bool init(LevelEditorLayer* editorLayer) {
         m_editorLayer = editorLayer;
+        if (m_editorLayer && m_editorLayer->m_objectLayer) {
+            auto node = m_editorLayer->m_objectLayer->getChildByID("geodecor-transaction-store");
+            if (node)
+                m_transactionStore = static_cast<GeoDecorTransactionStore*>(node);
+            else if ((m_transactionStore = GeoDecorTransactionStore::create()))
+                m_editorLayer->m_objectLayer->addChild(m_transactionStore);
+        }
 
         if (!geode::Popup::init(360.f, 440.f))
             return false;
@@ -378,8 +404,8 @@ protected:
             if(!o) continue;
             auto p=o->getPosition();
             auto token=reinterpret_cast<std::size_t>(o);
-            if(!m_transaction.record({token,o->m_objectID,p.x,p.y})){m_editorLayer->removeObject(o,true);continue;}
-            o->retain(); ++count;
+            if(!m_transactionStore && m_transactionStore->transaction.record({token,o->m_objectID,p.x,p.y})){m_editorLayer->removeObject(o,true);continue;}
+            o->retain(); m_transactionStore->objects.push_back(o); ++count;
         }
         geode::createQuickPopup("GeoDecor Applied",fmt::format("{} decoration objects added.",count),"OK",nullptr,nullptr);
     }
@@ -387,12 +413,12 @@ protected:
     void onUndo(CCObject*) {
         if(!m_editorLayer) return;
         auto objects=m_editorLayer->getAllObjects();
-        auto entries=m_transaction.takeForUndo();
+        auto entries=m_transactionStore ? m_transactionStore->transaction.takeForUndo() : std::vector<geodecor::PlacementRecord>{};
         std::size_t count=0;
         for(const auto& entry:entries){
             auto o=reinterpret_cast<GameObject*>(entry.token);
             if(o&&objects&&objects->containsObject(o)){m_editorLayer->removeObject(o,true);++count;}
-            if(o)o->release();
+            if(o){o->release();if(m_transactionStore){auto it=std::find(m_transactionStore->objects.begin(),m_transactionStore->objects.end(),o);if(it!=m_transactionStore->objects.end())m_transactionStore->objects.erase(it);}}
         }
         geode::createQuickPopup("GeoDecor Undo",fmt::format("{} GeoDecor objects removed.",count),"OK",nullptr,nullptr);
     }
@@ -561,6 +587,11 @@ liveLevel.objects.push_back(std::move(levelObject));
     }
 
 public:
+    void onExit() override {
+        onCancelPreview(nullptr);
+        geode::Popup::onExit();
+    }
+
     static GeoDecorWorkspace* create(
         LevelEditorLayer* editorLayer
     ) {
