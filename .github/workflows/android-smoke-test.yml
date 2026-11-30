@@ -7,7 +7,7 @@ on:
 
 jobs:
   core-tests:
-    name: Portable theme-analysis tests
+    name: Portable C++20 core and placement tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
