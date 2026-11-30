@@ -135,7 +135,7 @@ int main() {
     );
 
     std::vector<DecorationAsset> catalog = {
-        {700, DecorationStyle::Modern, "detail", 0.0, 40.0, 12.0, false}
+        {700, DecorationStyle::Modern, "detail", 0.0, 40.0, 12.0, false, ""}
     };
 
     auto generation = generateDecorationProposals(
