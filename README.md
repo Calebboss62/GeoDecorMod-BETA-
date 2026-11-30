@@ -4,48 +4,50 @@
 
 **Analyze Geometry Dash levels and build toward amazing custom decorations.**
 
-[⬇️ DOWNLOAD ANDROID64 TEST BUILD](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions/runs/46499209397)
-
 **Target:** Geometry Dash 2.2091 (Android64)  
 **Mod loader:** Geode 6.0.0
 
-> This is a test build from the development branch, not a published Geode release. CI successfully built the Android64 package, but it has not yet been tested in-game.
+> Development branch only. The Android64 package build is a CI artifact, not a published Geode release. In-game behavior still needs device testing.
 
-## Current features
+## Current foundation
 
 - Read and parse Geometry Dash level data.
-- Analyze level colors and palettes.
-- Estimate visual style and atmosphere.
-- Analyze object density and bounds.
+- Analyze level colors, palettes, object density, and bounds.
+- Estimate visual style and atmosphere; glow is reported cautiously when sprite metadata is unavailable.
 - Mix extracted theme data.
-- Import `.gmd`, `.lvl`, and `.gmd2` level files through GMD-API.
-- Android64 build through GitHub Actions.
+- Inventory live editor object IDs without changing the level.
+- Import `.gmd`, `.lvl`, and `.gmd2` level files through the existing GMD-API integration (dependency compatibility with 2.2091 still needs verification).
+- Define, validate, parse, and serialize versioned JSON decoration templates.
+- Provide a JSON Schema and a sample Neon City theme/template.
+- Build portable C++20 tests and an Android64 Geode package through GitHub Actions.
 
-## Safety
+## Android editor safety
 
-The analysis engine reads level data without editing, deleting, or rearranging gameplay objects. Any editor placement features need in-game testing before they can be considered verified.
+The editor popup currently exposes settings, a plan-information summary, and a read-only live block scan. It does **not** create, preview, apply, or undo editor objects.
 
-## Installation for Android testing
+The experimental `GameObject::createWithKey` and `LevelEditorLayer::createObject` routes were found to lack Android64 bindings in the official 2.2091 source. They have been removed from the reachable editor UI path. Actual object preview, Apply, and Undo remain blocked until an Android-supported insertion route and matching undo behavior are verified.
 
-1. Open the [Android64 test build workflow](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions/runs/46499209397).
-2. In the **Artifacts** section, download **GeoDecorStudio-Android64**.
-3. Extract the ZIP archive and locate the `.geode` file.
-4. On your Android device, open Geode and install/import the `.geode` file using Geode's mod interface. If needed, place it in Geode's mods folder.
-5. Restart Geometry Dash if Geode asks, then try the mod and share any errors or screenshots.
+See [the Android 2.2091 API audit](docs/ANDROID_2091_EDITOR_API_AUDIT.md).
 
-The workflow artifact is a development build and may expire. Check the [build history](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions) for a newer package if this link is no longer available.
+## Decoration templates
 
-## What's coming next
+The template format stores a theme profile, decoration settings, object-ID catalog entries, placement offsets, clearance, glow requirements, and optional relative PNG references.
 
-- Custom decoration templates.
-- JSON template import/export.
-- Theme presets and mixing tools.
-- More advanced glow and visual-style analysis.
+- [Template format and safety rules](docs/DECORATION_TEMPLATES.md)
+- [JSON Schema](docs/decoration-template.schema.json)
+- [Neon City example](examples/templates/neon-city.json)
 
-## Building
+The MATjson adapter handles JSON parsing/serialization. User-facing file-picker import/export, copying PNGs into a managed directory, and saved custom templates are not connected yet.
 
-The GitHub Actions workflow runs the portable C++20 tests and builds the Android64 Geode package.
+## Next milestones
 
-[View build history](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions)
+1. Connect JSON templates to Geode's Android-compatible file picker and per-mod save directory.
+2. Import/export PNG assets safely alongside templates.
+3. Add actual visual preview using only Android-bound Cocos2d sprite/frame APIs.
+4. Find and verify an Android-bound editor insertion route before enabling Apply and Undo.
+
+## Build and test
+
+[View GitHub Actions build history](https://github.com/Calebboss62/GeoDecorMod-BETA-/actions)
 
 [View source code](https://github.com/Calebboss62/GeoDecorMod-BETA-)
