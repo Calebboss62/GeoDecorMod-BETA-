@@ -24,9 +24,9 @@
 
 ## Android editor safety
 
-The editor popup currently exposes settings, a plan-information summary, and a read-only live block scan. It does **not** create, preview, apply, or undo editor objects.
+The editor popup currently exposes settings and a plan-information summary. Live object scanning is disabled because `LevelEditorLayer::getAllObjects()` has no Android64 binding in the official 2.2091 source. The editor/menu hook entry points still require on-device verification. The mod does **not** create, preview, apply, or undo editor objects.
 
-The experimental `GameObject::createWithKey` and `LevelEditorLayer::createObject` routes were found to lack Android64 bindings in the official 2.2091 source. They have been removed from the reachable editor UI path. Actual object preview, Apply, and Undo remain blocked until an Android-supported insertion route and matching undo behavior are verified.
+The experimental `GameObject::createWithKey` and `LevelEditorLayer::createObject` routes were found to lack Android64 bindings in the official 2.2091 source. They have been removed from the reachable editor UI path. Actual live scanning, object preview, Apply, and Undo remain blocked until Android-supported editor APIs are verified.
 
 See [the Android 2.2091 API audit](docs/ANDROID_2091_EDITOR_API_AUDIT.md).
 
