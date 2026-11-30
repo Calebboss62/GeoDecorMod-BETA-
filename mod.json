@@ -7,7 +7,7 @@
   "name": "GeoDecor Studio",
   "version": "v0.2.0",
   "developer": "Calebboss62",
-  "description": "Read-only level theme analysis foundation for Geometry Dash 2.2081.",
+  "description": "Editor-integrated decoration planning, preview, and placement for Geometry Dash 2.2081.",
   "dependencies": {
     "hjfod.gmd-api": ">=v1.5.0"
   }
