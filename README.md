@@ -17,6 +17,7 @@
 - Mix extracted theme data.
 - Inventory live editor object IDs without changing the level.
 - Import `.gmd`, `.lvl`, and `.gmd2` level data through the in-project read-only parser; real-world file fixture testing is still required.
+- See [supported level-file formats and parser limits](docs/GMD_IMPORT_FORMATS.md).
 - Define, validate, parse, and serialize versioned JSON decoration templates.
 - Provide a JSON Schema and a sample Neon City theme/template.
 - Build portable C++20 tests and an Android64 Geode package through GitHub Actions.
