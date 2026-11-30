@@ -9,10 +9,12 @@
 #include "core/BlockDNA.hpp"
 #include "core/DecorationPlanner.hpp"
 #include "core/DecorationEngine.hpp"
+#include "core/PlacementTransaction.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -151,6 +153,8 @@ protected:
 
     CCLabelBMFont* m_status = nullptr;
     LevelEditorLayer* m_editorLayer = nullptr;
+    CCNode* m_previewLayer = nullptr;
+    geodecor::PlacementTransaction m_transaction;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -206,7 +210,7 @@ protected:
     bool init(LevelEditorLayer* editorLayer) {
         m_editorLayer = editorLayer;
 
-        if (!geode::Popup::init(360.f, 390.f))
+        if (!geode::Popup::init(360.f, 440.f))
             return false;
 
         this->setTitle("GeoDecor Studio");
@@ -304,6 +308,88 @@ protected:
         return true;
     }
 
+    std::vector<geodecor::GeneratedDecoration> safeProposals() {
+        std::vector<geodecor::GeneratedDecoration> out;
+        if (!m_editorLayer) return out;
+        auto objects = m_editorLayer->getAllObjects();
+        if (!objects) return out;
+        geodecor::LevelDocument level;
+        std::vector<geodecor::BlockReference> refs;
+        std::vector<geodecor::DecorationAsset> assets;
+        std::unordered_set<int> ids, assetIds;
+        for (unsigned int i=0; i<objects->count(); ++i) {
+            auto o = static_cast<GameObject*>(objects->objectAtIndex(i));
+            if (!o || o->m_objectID<=0) continue;
+            auto p=o->getPosition();
+            geodecor::LevelObject entry;
+            entry.properties[1]=std::to_string(o->m_objectID);
+            entry.properties[2]=std::to_string(p.x);
+            entry.properties[3]=std::to_string(p.y);
+            level.objects.push_back(std::move(entry));
+            if(ids.insert(o->m_objectID).second)
+                refs.push_back({o->m_objectID,"Editor object","solid","",{"solid"}});
+            if(o->m_objectType==GameObjectType::Decoration && assetIds.insert(o->m_objectID).second)
+                assets.push_back({o->m_objectID,geodecor::DecorationStyle::Modern,"detail",0.0,48.0,36.0,false});
+        }
+        geodecor::DecorationSettings s;
+        s.blockSet=static_cast<geodecor::BlockSet>(m_blockSet);
+        s.style=static_cast<geodecor::DecorationStyle>(m_style);
+        s.intensity=static_cast<geodecor::DecorationIntensity>(m_intensity);
+        s.glowEnabled=m_glow;
+        auto plan=geodecor::buildDecorationPlan(level,refs,s);
+        auto report=geodecor::generateDecorationProposals(level,plan,assets,36.0);
+        std::vector<geodecor::PlacementRecord> occupied;
+        std::vector<geodecor::PlacementRect> rects, accepted;
+        for(unsigned int i=0;i<objects->count();++i){
+            auto o=static_cast<GameObject*>(objects->objectAtIndex(i)); if(!o||o->m_objectID<=0) continue;
+            auto p=o->getPosition(); occupied.push_back({static_cast<std::size_t>(i)+1,o->m_objectID,p.x,p.y});
+            auto r=o->getObjectRect(); rects.push_back({r.origin.x,r.origin.y,r.origin.x+r.size.width,r.origin.y+r.size.height});
+        }
+        for(const auto& d:report.decorations){
+            auto clone=GameObject::createWithKey(d.decorationObjectId); if(!clone) continue;
+            clone->setPosition({static_cast<float>(d.x),static_cast<float>(d.y)});
+            auto r=clone->getObjectRect();
+            geodecor::PlacementRect b{r.origin.x,r.origin.y,r.origin.x+r.size.width,r.origin.y+r.size.height};
+            auto barriers=rects; barriers.insert(barriers.end(),accepted.begin(),accepted.end());
+            geodecor::PlacementRecord record{out.size()+100000,d.decorationObjectId,d.x,d.y};
+            if(!geodecor::isSafePlacement(record,b,barriers,occupied)) continue;
+            occupied.push_back(record); accepted.push_back(b); out.push_back(d);
+        }
+        return out;
+    }
+
+    void onCancelPreview(CCObject*) {
+        if(m_previewLayer){m_previewLayer->removeFromParentAndCleanup(true);m_previewLayer=nullptr;}
+    }
+
+    void onApply(CCObject*) {
+        if(!m_editorLayer) return;
+        onCancelPreview(nullptr);
+        std::size_t count=0;
+        for(const auto& d:safeProposals()){
+            auto o=m_editorLayer->createObject(d.decorationObjectId,{static_cast<float>(d.x),static_cast<float>(d.y)},true);
+            if(!o) continue;
+            auto p=o->getPosition();
+            auto token=reinterpret_cast<std::size_t>(o);
+            if(!m_transaction.record({token,o->m_objectID,p.x,p.y})){m_editorLayer->removeObject(o,true);continue;}
+            o->retain(); ++count;
+        }
+        geode::createQuickPopup("GeoDecor Applied",fmt::format("{} decoration objects added.",count),"OK",nullptr,nullptr);
+    }
+
+    void onUndo(CCObject*) {
+        if(!m_editorLayer) return;
+        auto objects=m_editorLayer->getAllObjects();
+        auto entries=m_transaction.takeForUndo();
+        std::size_t count=0;
+        for(const auto& entry:entries){
+            auto o=reinterpret_cast<GameObject*>(entry.token);
+            if(o&&objects&&objects->containsObject(o)){m_editorLayer->removeObject(o,true);++count;}
+            if(o)o->release();
+        }
+        geode::createQuickPopup("GeoDecor Undo",fmt::format("{} GeoDecor objects removed.",count),"OK",nullptr,nullptr);
+    }
+
     void onNextBlocks(CCObject*) {
         m_blockSet = (m_blockSet + 1) % 5;
         updateStatus();
@@ -325,27 +411,17 @@ protected:
     }
 
     void onPreview(CCObject*) {
-        auto summary = fmt::format(
-            "Current decoration setup:\n\n"
-            "Block set: {}\n"
-            "Glow: {}\n"
-            "Style: {}\n"
-            "Intensity: {}\n\n"
-            "This is a settings preview only. "
-            "No level objects have been changed.",
-            BLOCK_SETS[m_blockSet],
-            m_glow ? "On" : "Off",
-            STYLES[m_style],
-            INTENSITIES[m_intensity]
-        );
-
-        geode::createQuickPopup(
-            "Decoration Preview",
-            summary,
-            "Back",
-            nullptr,
-            nullptr
-        );
+        onCancelPreview(nullptr);
+        if (!m_editorLayer || !m_editorLayer->m_objectLayer) return;
+        m_previewLayer = CCNode::create();
+        m_editorLayer->m_objectLayer->addChild(m_previewLayer, 1000);
+        for (const auto& proposal : safeProposals()) {
+            auto sprite = GameObject::createWithKey(proposal.decorationObjectId);
+            if (!sprite) continue;
+            sprite->setPosition({static_cast<float>(proposal.x), static_cast<float>(proposal.y)});
+            sprite->setOpacity(120);
+            m_previewLayer->addChild(sprite);
+        }
     }
 
     void onPlannerStatus(CCObject*) {
