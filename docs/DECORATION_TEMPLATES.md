@@ -1,8 +1,8 @@
 # GeoDecor Studio decoration templates
 
 GeoDecor templates use JSON schema version 1. The schema is defined in
-[\`decoration-template.schema.json\`](decoration-template.schema.json), and a sample
-is available at [\`examples/templates/neon-city.json\`](../examples/templates/neon-city.json).
+[`decoration-template.schema.json`](decoration-template.schema.json), and a sample
+is available at [`examples/templates/neon-city.json`](../examples/templates/neon-city.json).
 
 ## What a template stores
 
@@ -19,7 +19,7 @@ is available at [\`examples/templates/neon-city.json\`](../examples/templates/ne
 - A template can contain at most 256 decoration assets.
 - Object IDs must be positive and unique within the template.
 - Placement offsets and clearance values are range-checked before use.
-- PNG references must be relative paths ending in \`.png\`; absolute paths and
+- PNG references must be relative paths ending in `.png`; absolute paths and
   parent-directory traversal are rejected.
 - A PNG is a visual/reference asset only. It does not define a Geometry Dash
   object ID and does not itself create an in-game object.
