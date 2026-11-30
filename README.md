@@ -1,11 +1,13 @@
-# GeoDecor Studio v0.3.0
+# GeoDecor Studio
+
+![GeoDecor Studio thumbnail](assets/geodecor-thumbnail.svg)
 
 **Automatically analyze Geometry Dash levels and build toward amazing custom decorations!**
 
 [⬇️ DOWNLOAD GEODE MOD](https://github.com/Calebboss62/GeoDecorMod-BETA-/releases/latest)
 
-**Platform:** Geometry Dash 2.2081 (Android64)  
-**Mod loader:** Geode 5.11.2
+**Platform:** Geometry Dash 2.2091 (Android64)  
+**Mod loader:** Geode 6.0.0
 
 ## Current features
 
