@@ -13,8 +13,8 @@ struct GmdLoadResult {
     std::string error;
 };
 
-// Imports .gmd, .lvl, or .gmd2 through HJfod's cross-platform GMD-API,
-// then decodes the level's URL-safe Base64 + zlib string for the core parser.
+// Reads .gmd plist, compressed .lvl, or .gmd2 ZIP data without a third-party
+// Geode mod dependency, then extracts and decodes the k4 level string.
 GmdLoadResult loadGmdForAnalysis(const std::filesystem::path& path);
 
 } // namespace geodecor
