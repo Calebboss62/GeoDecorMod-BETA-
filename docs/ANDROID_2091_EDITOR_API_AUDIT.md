@@ -27,16 +27,18 @@ The 2.2091 inline implementations also place several editor helpers behind Windo
 
 ## Consequence for the current implementation PR
 
-The experimental Android path in PR #4 calls `GameObject::createWithKey` for preview/candidate inspection and `LevelEditorLayer::createObject` to apply objects. Those calls must not be treated as Android-safe merely because an Android64 CI build succeeds.
+The earlier editor prototype called `GameObject::createWithKey` for preview/candidate inspection and `LevelEditorLayer::createObject` to apply objects. Both routes are absent from the Android64 address lists.
 
-**Do not merge or ship the current PR #4 Android runtime path as functional.** A successful build proves compilation/linking of that configuration, not that an absent platform binding can safely execute at runtime.
+Those calls have now been removed from the reachable editor UI path. The current Android editor popup is limited to settings, a plan-information summary, and read-only object inventory. It does not create, preview, apply, or undo level objects.
+
+**Do not reintroduce or enable those routes for Android.** A successful Android64 compile proves compilation/linking of that configuration, not that an absent platform binding can safely execute at runtime.
 
 ## Safer next implementation boundary
 
-1. Keep the current portable planner, theme analysis, placement validation, and transaction tests.
-2. Keep editor preview purely visual using Cocos2d sprite/frame APIs that have confirmed Android bindings; do not instantiate `GameObject` through an unbound factory.
-3. Do not expose an enabled Apply action until a genuine Android-bound object creation/insertion route is found in the current bindings or verified through an Android-specific implementation.
-4. Investigate Android-bound editor serialization/clipboard paths and their undo behavior from the official 2.2091 bindings. Do not assume the Windows/iOS paste implementation applies to Android.
+1. Keep the portable planner, theme analysis, placement validation, and transaction tests.
+2. Implement visual preview only with Cocos2d sprite/frame APIs whose Android64 bindings have been checked; do not instantiate `GameObject` through an unbound factory.
+3. Keep Apply and Undo out of the Android UI until a genuine Android-bound object creation/insertion route and undo behavior are found.
+4. Investigate Android-bound editor serialization/clipboard paths from the official 2.2091 bindings. Do not assume the Windows/iOS paste implementation applies to Android.
 5. Add a compile-time API contract for every selected Android call and test on an actual Android 2.2091 + Geode 6.0.0 device.
 
 ## Verified compatibility target
