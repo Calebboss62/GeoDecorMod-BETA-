@@ -6,7 +6,7 @@
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::cerr << __FILE__ << ':' << __LINE__ << ": CHECK failed: " \
-              << #condition << '\\n'; std::exit(EXIT_FAILURE); \
+              << #condition << '\n'; std::exit(EXIT_FAILURE); \
 } } while (false)
 
 int main() {
@@ -35,6 +35,6 @@ int main() {
     CHECK(transaction.empty());
     CHECK(transaction.takeForUndo().empty());
 
-    std::cout << "GeoDecor placement tests passed\\n";
+    std::cout << "GeoDecor placement tests passed\n";
     return 0;
 }
