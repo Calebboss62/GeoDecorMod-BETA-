@@ -6,9 +6,16 @@
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/cocos/touch_dispatcher/CCTouchDelegateProtocol.h>
 #include <Geode/cocos/touch_dispatcher/CCTouchDispatcher.h>
+#include <Geode/utils/async.hpp>
+#include <Geode/utils/file.hpp>
+#include <asp/fs/std.hpp>
 #include "core/LevelString.hpp"
+#include "core/ThemeAnalyzer.hpp"
 #include "core/DecorationPlanner.hpp"
 #include "core/DecorationEngine.hpp"
+#include "core/DecorationTemplate.hpp"
+#include "integration/GmdImport.hpp"
+#include "integration/TemplateJson.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -30,6 +37,8 @@ protected:
     bool m_glow = true;
 
     CCLabelBMFont* m_status = nullptr;
+    geodecor::DecorationTemplate m_currentTemplate;
+    bool m_hasReferenceTheme = false;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -54,18 +63,49 @@ protected:
     };
 
     void updateStatus() {
+        m_currentTemplate.settings.blockSet =
+            static_cast<geodecor::BlockSet>(m_blockSet);
+        m_currentTemplate.settings.style =
+            static_cast<geodecor::DecorationStyle>(m_style);
+        m_currentTemplate.settings.intensity =
+            static_cast<geodecor::DecorationIntensity>(m_intensity);
+        m_currentTemplate.settings.glowEnabled = m_glow;
+
         if (!m_status)
             return;
 
+        const auto referenceStyle = m_hasReferenceTheme
+            ? m_currentTemplate.theme.visualStyle
+            : "not imported";
+
         auto text = fmt::format(
-            "Blocks: {}   |   Glow: {}\nStyle: {}   |   Intensity: {}",
+            "Blocks: {}   |   Glow: {}\nStyle: {}   |   Intensity: {}\nReference: {}",
             BLOCK_SETS[m_blockSet],
             m_glow ? "ON" : "OFF",
             STYLES[m_style],
-            INTENSITIES[m_intensity]
+            INTENSITIES[m_intensity],
+            referenceStyle
         );
 
         m_status->setString(text.c_str());
+    }
+
+    void showMessage(const char* title, const std::string& message) {
+        geode::createQuickPopup(title, message, "OK", nullptr, nullptr);
+    }
+
+    static std::string formatColor(
+        const std::optional<geodecor::RGB>& color
+    ) {
+        if (!color)
+            return "unknown";
+
+        return fmt::format(
+            "#{:02X}{:02X}{:02X}",
+            color->r,
+            color->g,
+            color->b
+        );
     }
 
     CCMenuItemSpriteExtra* makeButton(
@@ -83,8 +123,11 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(360.f, 390.f))
+        if (!geode::Popup::init(360.f, 470.f))
             return false;
+
+        if (m_currentTemplate.name.empty())
+            m_currentTemplate.name = "My GeoDecor Theme";
 
         this->setTitle("GeoDecor Studio");
 
@@ -176,6 +219,27 @@ protected:
         scan->setPosition({0.f, -123.f});
         menu->addChild(scan);
 
+        auto importLevel = makeButton(
+            "Import Reference Level",
+            menu_selector(GeoDecorWorkspace::onImportReferenceLevel)
+        );
+        importLevel->setPosition({0.f, -161.f});
+        menu->addChild(importLevel);
+
+        auto importTemplate = makeButton(
+            "Import Template JSON",
+            menu_selector(GeoDecorWorkspace::onImportTemplate)
+        );
+        importTemplate->setPosition({0.f, -199.f});
+        menu->addChild(importTemplate);
+
+        auto exportTemplate = makeButton(
+            "Export Template JSON",
+            menu_selector(GeoDecorWorkspace::onExportTemplate)
+        );
+        exportTemplate->setPosition({0.f, -237.f});
+        menu->addChild(exportTemplate);
+
         updateStatus();
 
         return true;
@@ -244,6 +308,214 @@ protected:
             "Back",
             nullptr,
             nullptr
+        );
+    }
+
+    void onImportReferenceLevel(CCObject*) {
+        file::FilePickOptions options;
+        options.filters = {
+            file::FilePickOptions::Filter {
+                .description = "Geometry Dash level files",
+                .files = { "*.gmd", "*.lvl", "*.gmd2" }
+            }
+        };
+
+        async::spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this)](
+                Result<std::optional<asp::fs::Path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage(
+                        "Level Import Failed",
+                        result.unwrapErr()
+                    );
+                    return;
+                }
+
+                auto selectedPath = std::move(result).unwrap();
+                if (!selectedPath)
+                    return;
+
+                auto standardPath = selectedPath->toStdPath();
+                if (!standardPath.isOk()) {
+                    self->showMessage(
+                        "Level Import Failed",
+                        "The selected Android file path could not be converted for analysis."
+                    );
+                    return;
+                }
+
+                auto imported = geodecor::loadGmdForAnalysis(
+                    standardPath.unwrap()
+                );
+                if (!imported.ok) {
+                    self->showMessage("Level Import Failed", imported.error);
+                    return;
+                }
+
+                self->m_currentTemplate.theme =
+                    geodecor::analyzeTheme(imported.document);
+                self->m_hasReferenceTheme = true;
+                self->updateStatus();
+
+                const auto& theme = self->m_currentTemplate.theme;
+                auto summary = fmt::format(
+                    "Reference level analyzed without changing your saved levels.\n\n"
+                    "Objects: {}\n"
+                    "Visual style: {}\n"
+                    "Atmosphere: {}\n"
+                    "Density: {}\n"
+                    "Background: {}\n"
+                    "Ground: {}\n"
+                    "Primary: {}\n"
+                    "Secondary: {}\n"
+                    "Glow signal: {}\n\n"
+                    "Glow is only estimated from level data; actual sprite glow cannot be confirmed here.",
+                    theme.objectCount,
+                    theme.visualStyle,
+                    theme.atmosphere,
+                    theme.density,
+                    formatColor(theme.background),
+                    formatColor(theme.ground),
+                    formatColor(theme.primary),
+                    formatColor(theme.secondary),
+                    theme.glowSignal
+                );
+                self->showMessage("Reference Theme Analyzed", summary);
+            }
+        );
+    }
+
+    void onImportTemplate(CCObject*) {
+        file::FilePickOptions options;
+        options.filters = {
+            file::FilePickOptions::Filter {
+                .description = "GeoDecor JSON templates",
+                .files = { "*.json" }
+            }
+        };
+
+        async::spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this)](
+                Result<std::optional<asp::fs::Path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage(
+                        "Template Import Failed",
+                        result.unwrapErr()
+                    );
+                    return;
+                }
+
+                auto selectedPath = std::move(result).unwrap();
+                if (!selectedPath)
+                    return;
+
+                auto contents = file::readString(*selectedPath);
+                if (!contents.isOk()) {
+                    self->showMessage(
+                        "Template Import Failed",
+                        contents.unwrapErr().toString()
+                    );
+                    return;
+                }
+
+                auto parsed = geodecor::parseDecorationTemplateJson(
+                    contents.unwrap()
+                );
+                if (!parsed.isOk()) {
+                    self->showMessage(
+                        "Template Import Failed",
+                        parsed.unwrapErr()
+                    );
+                    return;
+                }
+
+                self->m_currentTemplate = std::move(parsed).unwrap();
+                self->m_blockSet = static_cast<int>(
+                    self->m_currentTemplate.settings.blockSet
+                );
+                self->m_style = static_cast<int>(
+                    self->m_currentTemplate.settings.style
+                );
+                self->m_intensity = static_cast<int>(
+                    self->m_currentTemplate.settings.intensity
+                );
+                self->m_glow = self->m_currentTemplate.settings.glowEnabled;
+                self->m_hasReferenceTheme = true;
+                self->updateStatus();
+
+                auto summary = fmt::format(
+                    "Loaded template: {}\n"
+                    "Decoration assets: {}\n"
+                    "Reference style: {}\n\n"
+                    "PNG paths are preserved as template references; PNG files are not copied by this import step.",
+                    self->m_currentTemplate.name,
+                    self->m_currentTemplate.assets.size(),
+                    self->m_currentTemplate.theme.visualStyle
+                );
+                self->showMessage("Template Imported", summary);
+            }
+        );
+    }
+
+    void onExportTemplate(CCObject*) {
+        updateStatus();
+
+        if (m_currentTemplate.name.empty())
+            m_currentTemplate.name = "My GeoDecor Theme";
+
+        auto serialized =
+            geodecor::serializeDecorationTemplateJson(m_currentTemplate);
+        if (!serialized.isOk()) {
+            showMessage("Template Export Failed", serialized.unwrapErr());
+            return;
+        }
+
+        file::FilePickOptions options;
+        options.defaultPath =
+            Mod::get()->getSaveDir() / "geodecor-template.json";
+        options.filters = {
+            file::FilePickOptions::Filter {
+                .description = "GeoDecor JSON templates",
+                .files = { "*.json" }
+            }
+        };
+
+        async::spawn(
+            file::pick(file::PickMode::SaveFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this),
+             json = std::move(serialized).unwrap()](
+                Result<std::optional<asp::fs::Path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage(
+                        "Template Export Failed",
+                        result.unwrapErr()
+                    );
+                    return;
+                }
+
+                auto selectedPath = std::move(result).unwrap();
+                if (!selectedPath)
+                    return;
+
+                auto written = file::writeStringSafe(*selectedPath, json);
+                if (!written.isOk()) {
+                    self->showMessage(
+                        "Template Export Failed",
+                        written.unwrapErr().toString()
+                    );
+                    return;
+                }
+
+                self->showMessage(
+                    "Template Exported",
+                    "Your GeoDecor JSON template was saved successfully."
+                );
+            }
         );
     }
 
