@@ -339,7 +339,7 @@ public:
     static GeoDecorDraggableButton* create() {
         auto ret = new GeoDecorDraggableButton();
 
-        if (ret && ret->init(editorLayer)) {
+        if (ret && ret->init()) {
             ret->autorelease();
             return ret;
         }
