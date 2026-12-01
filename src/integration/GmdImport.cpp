@@ -3,8 +3,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/utils/base64.hpp>
 #include <Geode/utils/file.hpp>
-#include <Geode/cocos/support/tinyxml2/tinyxml2.h>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
+#include <asp/fs/std.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -104,27 +104,110 @@ geode::Result<std::string> readLevelPlist(
     return geode::Err("Unsupported level file extension. Use .gmd, .lvl, or .gmd2.");
 }
 
+std::string trimXmlText(std::string_view value) {
+    std::size_t first = 0;
+    while (first < value.size() &&
+        std::isspace(static_cast<unsigned char>(value[first]))) {
+        ++first;
+    }
+
+    std::size_t last = value.size();
+    while (last > first &&
+        std::isspace(static_cast<unsigned char>(value[last - 1]))) {
+        --last;
+    }
+
+    return std::string(value.substr(first, last - first));
+}
+
+void replaceXmlEntity(std::string& value, std::string_view entity,
+    std::string_view replacement) {
+    std::size_t position = 0;
+    while ((position = value.find(entity, position)) != std::string::npos) {
+        value.replace(position, entity.size(), replacement);
+        position += replacement.size();
+    }
+}
+
+void decodeXmlEntities(std::string& value) {
+    replaceXmlEntity(value, "&amp;", "&");
+    replaceXmlEntity(value, "&lt;", "<");
+    replaceXmlEntity(value, "&gt;", ">");
+    replaceXmlEntity(value, "&quot;", "\"");
+    replaceXmlEntity(value, "&apos;", "'");
+}
+
 bool findPlistString(
-    const tinyxml2::XMLElement* element,
+    std::string_view plist,
     std::string_view key,
     std::string& output
 ) {
-    for (auto* current = element; current; current = current->NextSiblingElement()) {
-        const std::string_view tag = current->Name() ? current->Name() : "";
-        const char* text = current->GetText();
-
-        if ((tag == "key" || tag == "k") && text && key == text) {
-            auto* valueElement = current->NextSiblingElement();
-            if (!valueElement) return false;
-            const char* value = valueElement->GetText();
-            if (!value) return false;
-            output = value;
-            return true;
+    std::size_t cursor = 0;
+    while (cursor < plist.size()) {
+        const auto longKey = plist.find("<key>", cursor);
+        const auto shortKey = plist.find("<k>", cursor);
+        if (longKey == std::string_view::npos &&
+            shortKey == std::string_view::npos) {
+            return false;
         }
 
-        if (findPlistString(current->FirstChildElement(), key, output))
-            return true;
+        const bool useLongKey = shortKey == std::string_view::npos ||
+            (longKey != std::string_view::npos && longKey < shortKey);
+        const auto keyStart = useLongKey ? longKey : shortKey;
+        const std::string_view keyOpen = useLongKey ? "<key>" : "<k>";
+        const std::string_view keyClose = useLongKey ? "</key>" : "</k>";
+        const auto keyTextStart = keyStart + keyOpen.size();
+        const auto keyEnd = plist.find(keyClose, keyTextStart);
+        if (keyEnd == std::string_view::npos)
+            return false;
+
+        const auto parsedKey = trimXmlText(
+            plist.substr(keyTextStart, keyEnd - keyTextStart)
+        );
+        const auto afterKey = keyEnd + keyClose.size();
+        cursor = afterKey;
+
+        if (parsedKey != key)
+            continue;
+
+        const auto nextLongKey = plist.find("<key>", afterKey);
+        const auto nextShortKey = plist.find("<k>", afterKey);
+        auto nextKey = std::min(nextLongKey, nextShortKey);
+
+        const auto longValue = plist.find("<string>", afterKey);
+        const auto shortValue = plist.find("<s>", afterKey);
+        const bool useLongValue = shortValue == std::string_view::npos ||
+            (longValue != std::string_view::npos && longValue < shortValue);
+        const auto valueStart = useLongValue ? longValue : shortValue;
+        if (valueStart == std::string_view::npos ||
+            (nextKey != std::string_view::npos && valueStart > nextKey)) {
+            return false;
+        }
+
+        const std::string_view valueOpen = useLongValue ? "<string>" : "<s>";
+        const std::string_view valueClose = useLongValue ? "</string>" : "</s>";
+        const auto valueTextStart = valueStart + valueOpen.size();
+        const auto valueEnd = plist.find(valueClose, valueTextStart);
+        if (valueEnd == std::string_view::npos)
+            return false;
+
+        output = trimXmlText(
+            plist.substr(valueTextStart, valueEnd - valueTextStart)
+        );
+
+        constexpr std::string_view cdataOpen = "<![CDATA[";
+        constexpr std::string_view cdataClose = "]]>";
+        if (output.starts_with(cdataOpen) && output.ends_with(cdataClose)) {
+            output = output.substr(
+                cdataOpen.size(),
+                output.size() - cdataOpen.size() - cdataClose.size()
+            );
+        }
+
+        decodeXmlEntities(output);
+        return !output.empty();
     }
+
     return false;
 }
 
@@ -142,32 +225,15 @@ geode::Result<std::string> extractEncodedLevelString(std::string plist) {
     if (plist.size() > kMaxInputBytes)
         return geode::Err("Level plist exceeds the 48 MiB parsing limit.");
 
-    if (plist.find("<?xml") == std::string::npos) {
-        if (plist.find("<plist") == std::string::npos) {
-            plist =
-                "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>"
-                "<k>root</k>" + plist + "</dict></plist>";
-        } else {
-            plist = "<?xml version=\"1.0\"?>" + plist;
-        }
-    }
-
-    tinyxml2::XMLDocument document;
-    const auto parseResult = document.Parse(plist.c_str(), plist.size());
-    if (parseResult != tinyxml2::XML_SUCCESS) {
+    std::string encoded;
+    if (!findPlistString(plist, "k4", encoded) || encoded.empty()) {
         return geode::Err(
-            "Could not parse the level plist XML (tinyxml2 error code " +
-            std::to_string(static_cast<int>(parseResult)) + ")."
+            "The level plist does not contain a usable k4 level string."
         );
     }
 
-    std::string encoded;
-    if (!findPlistString(document.RootElement(), "k4", encoded) || encoded.empty())
-        return geode::Err("The level plist does not contain a usable k4 level string.");
-
     return geode::Ok(std::move(encoded));
 }
-
 } // namespace
 
 GmdLoadResult loadGmdForAnalysis(const std::filesystem::path& path) {
