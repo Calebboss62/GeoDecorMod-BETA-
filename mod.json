@@ -1,11 +1,11 @@
 {
-  "geode": "6.0.0",
+  "geode": "5.11.2",
   "gd": {
-    "android": "2.2091"
+    "android": "2.2081"
   },
   "id": "calebboss62.geodecorstudio",
   "name": "GeoDecor Studio",
   "version": "v0.2.0",
   "developer": "Calebboss62",
-  "description": "Geometry Dash level theme analysis and decoration template tools for 2.2091."
+  "description": "Geometry Dash level theme analysis and decoration template tools for 2.2081."
 }
