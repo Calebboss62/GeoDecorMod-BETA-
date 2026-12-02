@@ -1,4 +1,4 @@
-name: GeoDecor Studio Android64 build for Geometry Dash 2.2091
+name: GeoDecor Studio Android64 build for Geometry Dash 2.2081
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
         run: ctest --test-dir build-tests --output-on-failure
 
   android64:
-    name: Build for Geometry Dash Android 2.2091
+    name: Build for Geometry Dash Android 2.2081
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +34,6 @@ jobs:
       - name: Upload .geode package
         uses: actions/upload-artifact@v4
         with:
-          name: GeoDecorStudio-Android64
+          name: GeoDecorStudio-Android64-GD-2.2081
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
