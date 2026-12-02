@@ -4,10 +4,10 @@
 
 **Analyze Geometry Dash levels and build toward amazing custom decorations.**
 
-**Target:** Geometry Dash 2.2091 (Android64)  
-**Mod loader:** Geode 6.0.0
+**Target:** Geometry Dash 2.2081 (Android64)  
+**Mod loader / SDK:** Geode 5.11.2
 
-> Development branch only. The Android64 package build is a CI artifact, not a published Geode release. In-game behavior still needs device testing.
+> Development branch only. CI packaging must pass against the selected SDK before its artifact is considered usable. In-game behavior still needs device testing.
 
 ## Current foundation
 
@@ -15,20 +15,18 @@
 - Analyze level colors, palettes, object density, and bounds.
 - Estimate visual style and atmosphere; glow is reported cautiously when sprite metadata is unavailable.
 - Mix extracted theme data.
-- Inventory live editor object IDs without changing the level.
-- Import `.gmd`, `.lvl`, and `.gmd2` level data through the in-project read-only parser; real-world file fixture testing is still required.
-- See [supported level-file formats and parser limits](docs/GMD_IMPORT_FORMATS.md).
+- Import .gmd, .lvl, and .gmd2 level data through the in-project read-only parser; real-world file fixture testing is still required.
 - Define, validate, parse, and serialize versioned JSON decoration templates.
 - Provide a JSON Schema and a sample Neon City theme/template.
 - Build portable C++20 tests and an Android64 Geode package through GitHub Actions.
 
 ## Android editor safety
 
-The editor popup currently exposes settings and a plan-information summary. Live object scanning is disabled because `LevelEditorLayer::getAllObjects()` has no Android64 binding in the official 2.2091 source. The editor/menu entry now uses a shared `CCLayer::onEnter` virtual hook and still requires on-device verification. The mod does **not** create, preview, apply, or undo editor objects.
+The editor popup currently exposes settings and plan information. Live object scanning and object insertion remain disabled until their APIs are verified against the Android64 bindings for the selected Geode 5.11.2 / Geometry Dash 2.2081 target.
 
-The experimental `GameObject::createWithKey` and `LevelEditorLayer::createObject` routes were found to lack Android64 bindings in the official 2.2091 source. They have been removed from the reachable editor UI path. Actual live scanning, object preview, Apply, and Undo remain blocked until Android-supported editor APIs are verified.
+The previous 2.2091 API audit is retained as historical research, not as the compatibility contract for this branch. Do not infer Android support from a declaration in a header alone; verify the target-specific binding and then test on a device.
 
-See [the Android 2.2091 API audit](docs/ANDROID_2091_EDITOR_API_AUDIT.md).
+The mod does **not** currently create, preview, apply, or undo editor objects.
 
 ## Decoration templates
 
@@ -38,14 +36,15 @@ The template format stores a theme profile, decoration settings, object-ID catal
 - [JSON Schema](docs/decoration-template.schema.json)
 - [Neon City example](examples/templates/neon-city.json)
 
-The MATjson adapter handles JSON parsing/serialization. User-facing file-picker import/export, copying PNGs into a managed directory, and saved custom templates are not connected yet.
+The MATjson adapter handles JSON parsing/serialization. User-facing template file-picker integration may exist in the workspace, but copying PNGs into a managed directory and saving named custom templates still need implementation and verification.
 
 ## Next milestones
 
-1. Connect JSON templates to Geode's Android-compatible file picker and per-mod save directory.
-2. Import/export PNG assets safely alongside templates.
-3. Add actual visual preview using only Android-bound Cocos2d sprite/frame APIs.
-4. Find and verify an Android-bound editor insertion route before enabling Apply and Undo.
+1. Verify the complete project builds with the Geode 5.11.2 SDK for Android64 and resolve any API migration errors.
+2. Test level imports using real .gmd, .lvl, and .gmd2 fixtures and add portable parser tests.
+3. Import/export PNG assets safely alongside templates.
+4. Add visual preview using Android-bound Cocos2d rendering APIs.
+5. Find and verify an Android-bound editor insertion route before enabling Apply and Undo.
 
 ## Build and test
 
