@@ -48,3 +48,15 @@ else()
     target_compile_options(geodecor-template-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 add_test(NAME geodecor-template-tests COMMAND geodecor-template-tests)
+
+add_executable(geodecor-plist-tests
+    plist_level_string_tests.cpp
+    ../src/integration/PlistLevelString.cpp
+)
+target_include_directories(geodecor-plist-tests PRIVATE ../src/integration)
+if (MSVC)
+    target_compile_options(geodecor-plist-tests PRIVATE /W4 /WX)
+else()
+    target_compile_options(geodecor-plist-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME geodecor-plist-tests COMMAND geodecor-plist-tests)
