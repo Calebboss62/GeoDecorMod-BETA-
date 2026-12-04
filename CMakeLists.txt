@@ -24,6 +24,7 @@ add_library(${PROJECT_NAME} SHARED
     src/core/DecorationTemplate.cpp
     src/core/PlacementTransaction.cpp
     src/integration/GmdImport.cpp
+    src/integration/PlistLevelString.cpp
     src/integration/TemplateJson.cpp
 )
 
