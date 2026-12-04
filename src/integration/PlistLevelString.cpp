@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string_view>
+#include <utility>
 
 namespace geodecor {
 namespace {
@@ -29,7 +30,7 @@ void decodeEntities(std::string& value) {
     replaceAll(value, "&amp;", "&");
     replaceAll(value, "&lt;", "<");
     replaceAll(value, "&gt;", ">");
-    replaceAll(value, "&quot;", "\""); 
+    replaceAll(value, "&quot;", "\"");
     replaceAll(value, "&apos;", "'");
 }
 
