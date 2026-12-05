@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.21)
 
 project(GeoDecorStudio VERSION 0.2.0 LANGUAGES CXX)
@@ -26,6 +25,7 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/GmdImport.cpp
     src/integration/PlistLevelString.cpp
     src/integration/TemplateJson.cpp
+    src/integration/PngAsset.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
