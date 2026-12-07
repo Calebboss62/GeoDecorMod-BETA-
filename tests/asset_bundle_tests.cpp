@@ -1,0 +1,44 @@
+#include "../src/integration/AssetBundle.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+#define CHECK(x) do { if (!(x)) { std::cerr << "CHECK failed: " #x << " at " << __FILE__ << ":" << __LINE__ << "\n"; std::exit(1); } } while (false)
+
+static std::string pngFixture() {
+    const unsigned char bytes[] = {
+        0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,
+        0,0,0,0x0d,0x49,0x48,0x44,0x52,
+        0,0,0,1,0,0,0,1,8,6,0,0,0,0x1f,0x15,0xc4,0x89
+    };
+    return std::string(reinterpret_cast<const char*>(bytes), sizeof(bytes));
+}
+
+int main() {
+    using namespace geodecor;
+    DecorationTemplate doc;
+    DecorationAsset referenced;
+    referenced.objectId = 1;
+    referenced.imageFile = "assets/glow/edge.png";
+    doc.assets.push_back(referenced);
+
+    const std::vector<AssetBundleFile> good{{"assets/glow/edge.png", pngFixture()}};
+    const auto valid = validateAssetBundle(doc, good);
+    CHECK(valid.ok);
+    CHECK(valid.validatedFiles == 1);
+    CHECK(valid.totalBytes == pngFixture().size());
+
+    CHECK(!validateAssetBundle(doc, {}).ok); // missing reference
+    CHECK(!validateAssetBundle(doc, {{"assets/other.png", pngFixture()}}).ok); // unreferenced
+    CHECK(!validateAssetBundle(doc, {{"../edge.png", pngFixture()}}).ok);
+    CHECK(!validateAssetBundle(doc, {
+        {"assets/glow/edge.png", pngFixture()},
+        {"ASSETS/GLOW/EDGE.PNG", pngFixture()}
+    }).ok); // case-insensitive duplicate
+    CHECK(!validateAssetBundle(doc, {{"assets/glow/edge.png", "not png"}}).ok);
+
+    doc.assets.push_back(referenced);
+    CHECK(!validateAssetBundle(doc, good).ok); // duplicate template reference
+    std::cout << "GeoDecor asset bundle tests passed\n";
+}
