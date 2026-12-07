@@ -26,6 +26,7 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/PlistLevelString.cpp
     src/integration/TemplateJson.cpp
     src/integration/PngAsset.cpp
+    src/integration/AssetBundle.cpp
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
