@@ -52,20 +52,24 @@ geode::Result<std::string> inflateBytes(std::string_view compressed) {
     return geode::Ok(std::move(output));
 }
 
-geode::Result<void> validateInputFileSize(const std::filesystem::path& path) {
+bool validateInputFileSize(const std::filesystem::path& path, std::string& errorMessage) {
     std::error_code error;
     const auto status = std::filesystem::status(path, error);
     if (error || !std::filesystem::is_regular_file(status))
-        return geode::Err("The selected level path is not a readable regular file.");
+        errorMessage = "The selected level path is not a readable regular file.";
+        return false;
 
     const auto size = std::filesystem::file_size(path, error);
     if (error)
-        return geode::Err("Could not determine the selected level file size.");
+        errorMessage = "Could not determine the selected level file size.";
+        return false;
     if (size == 0)
-        return geode::Err("The selected level file is empty.");
+        errorMessage = "The selected level file is empty.";
+        return false;
     if (size > kMaxInputBytes)
-        return geode::Err("Selected level file exceeds the 48 MiB import limit.");
-    return geode::Ok();
+        errorMessage = "Selected level file exceeds the 48 MiB import limit.";
+        return false;
+    return true;
 }
 
 geode::Result<std::string> readLevelPlist(
@@ -105,9 +109,7 @@ geode::Result<std::string> readLevelPlist(
 
 GmdLoadResult loadGmdForAnalysis(const std::filesystem::path& path) {
     GmdLoadResult output;
-    auto sizeCheck = validateInputFileSize(path);
-    if (!sizeCheck) {
-        output.error = sizeCheck.unwrapErr();
+    if (!validateInputFileSize(path, output.error)) {
         return output;
     }
 
