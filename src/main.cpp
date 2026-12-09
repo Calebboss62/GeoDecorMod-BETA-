@@ -274,7 +274,7 @@ protected:
             "Intensity: {}\n\n"
             "This is a settings and plan summary only. "
             "Android object preview and Apply are disabled until a "
-            "verified Android 2.2091 editor insertion API is available. "
+            "verified Android 2.2081 editor insertion API is available. "
             "No level objects are changed.",
             BLOCK_SETS[m_blockSet],
             m_glow ? "On" : "Off",
@@ -526,11 +526,10 @@ protected:
     void onScanPending(CCObject*) {
         geode::createQuickPopup(
             "Live Scan Deferred",
-            "The official Geometry Dash 2.2091 Android64 bindings do not expose "
-            "LevelEditorLayer::getAllObjects(). Calling it from the editor UI "
-            "would not be safe to assume. Live object inventory is disabled "
-            "until an Android-supported object-list route is verified. "
-            "Your level is not changed.",
+            "A compatible Android 2.2081 object-list route has not yet been verified. "
+            "Calling undocumented editor methods would not be safe to assume. "
+            "Live object inventory remains disabled until the target SDK bindings "
+            "and runtime behavior are checked. Your level is not changed.",
             "Back",
             nullptr,
             nullptr
@@ -785,9 +784,9 @@ public:
 // ANDROID-FRIENDLIER LAYER ENTRY HOOK
 // ============================================================
 
-// MenuLayer and EditorUI do not expose Android64 addresses for their init()
-// methods in the 2.2091 bindings. Both inherit CCLayer::onEnter(), so use the
-// common virtual lifecycle hook and identify the layer at runtime.
+// The lifecycle hook is intentionally kept separate from editor object access.
+// Its exact availability and behavior must be verified against the 2.2081
+// Android64 bindings before relying on it for editor modifications.
 class $modify(GeoDecorStudioLayerLifecycle, CCLayer) {
     void onEnter() override {
         CCLayer::onEnter();
