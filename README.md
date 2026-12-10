@@ -15,7 +15,8 @@
 - Analyze level colors, palettes, object density, and bounds.
 - Estimate visual style and atmosphere; glow is reported cautiously when sprite metadata is unavailable.
 - Mix extracted theme data.
-- Import .gmd, .lvl, and .gmd2 level data through the in-project read-only parser; real-world file fixture testing is still required.
+- Import .gmd and legacy compressed .lvl files through the independent, bounded read-only parser. GMD2 ZIPs are rejected because Geode 5.11.2 cannot enforce a decompressed-entry limit before allocating the ZIP entry.
+- Export a minimal .gmd containing the analyzed k4 level string; full level metadata is not reconstructed.
 - Define, validate, parse, and serialize versioned JSON decoration templates.
 - Provide a JSON Schema and a sample Neon City theme/template.
 - Build portable C++20 tests and an Android64 Geode package through GitHub Actions.
@@ -41,7 +42,7 @@ The MATjson adapter handles JSON parsing/serialization. User-facing template fil
 ## Next milestones
 
 1. Verify the complete project builds with the Geode 5.11.2 SDK for Android64 and resolve any API migration errors.
-2. Test level imports using real .gmd, .lvl, and .gmd2 fixtures and add portable parser tests.
+2. Expand portable GMD tests with real-world .gmd and .lvl samples, malformed inputs, limits, and round trips.
 3. Import/export PNG assets safely alongside templates.
 4. Add visual preview using Android-bound Cocos2d rendering APIs.
 5. Find and verify an Android-bound editor insertion route before enabling Apply and Undo.
