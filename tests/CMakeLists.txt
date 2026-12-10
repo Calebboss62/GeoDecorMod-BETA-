@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(GeoDecorCoreTests LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
+find_package(ZLIB REQUIRED)
 add_executable(geodecor-core-tests test_main.cpp
     ../src/core/LevelString.cpp ../src/core/ThemeAnalyzer.cpp ../src/core/BlockDNA.cpp
     ../src/core/DecorationPlanner.cpp ../src/core/DecorationEngine.cpp)
@@ -14,20 +14,23 @@ else()
 endif()
 enable_testing()
 add_test(NAME geodecor-core-tests COMMAND geodecor-core-tests)
-
 add_executable(geodecor-placement-tests placement_transaction_tests.cpp ../src/core/PlacementTransaction.cpp)
 target_include_directories(geodecor-placement-tests PRIVATE ../src/core)
 add_executable(geodecor-template-tests template_tests.cpp ../src/core/DecorationTemplate.cpp)
 target_include_directories(geodecor-template-tests PRIVATE ../src/core)
 add_executable(geodecor-plist-tests plist_level_string_tests.cpp ../src/integration/PlistLevelString.cpp)
 target_include_directories(geodecor-plist-tests PRIVATE ../src/integration)
+add_executable(geodecor-gmd-tests gmd_codec_tests.cpp
+    ../src/integration/GmdCodec.cpp ../src/integration/PlistLevelString.cpp
+    ../src/core/LevelString.cpp)
+target_include_directories(geodecor-gmd-tests PRIVATE ../src/core ../src/integration)
+target_link_libraries(geodecor-gmd-tests PRIVATE ZLIB::ZLIB)
 add_executable(geodecor-png-tests png_asset_tests.cpp ../src/integration/PngAsset.cpp)
 target_include_directories(geodecor-png-tests PRIVATE ../src/integration)
 add_executable(geodecor-asset-bundle-tests asset_bundle_tests.cpp
     ../src/integration/AssetBundle.cpp ../src/integration/PngAsset.cpp ../src/core/DecorationTemplate.cpp)
 target_include_directories(geodecor-asset-bundle-tests PRIVATE ../src/core ../src/integration)
-
-foreach(test_target IN ITEMS geodecor-placement-tests geodecor-template-tests geodecor-plist-tests geodecor-png-tests geodecor-asset-bundle-tests)
+foreach(test_target IN ITEMS geodecor-placement-tests geodecor-template-tests geodecor-plist-tests geodecor-gmd-tests geodecor-png-tests geodecor-asset-bundle-tests)
     if (MSVC)
         target_compile_options(${test_target} PRIVATE /W4 /WX)
     else()
@@ -37,5 +40,6 @@ endforeach()
 add_test(NAME geodecor-placement-tests COMMAND geodecor-placement-tests)
 add_test(NAME geodecor-template-tests COMMAND geodecor-template-tests)
 add_test(NAME geodecor-plist-tests COMMAND geodecor-plist-tests)
+add_test(NAME geodecor-gmd-tests COMMAND geodecor-gmd-tests)
 add_test(NAME geodecor-png-tests COMMAND geodecor-png-tests)
 add_test(NAME geodecor-asset-bundle-tests COMMAND geodecor-asset-bundle-tests)

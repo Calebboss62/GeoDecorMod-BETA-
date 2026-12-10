@@ -8,17 +8,18 @@
 #include <Geode/cocos/touch_dispatcher/CCTouchDispatcher.h>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
-#include <asp/fs/std.hpp>
 #include "core/LevelString.hpp"
 #include "core/ThemeAnalyzer.hpp"
 #include "core/DecorationPlanner.hpp"
 #include "core/DecorationEngine.hpp"
 #include "core/DecorationTemplate.hpp"
 #include "integration/GmdImport.hpp"
+#include "integration/GmdCodec.hpp"
 #include "integration/TemplateJson.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +40,8 @@ protected:
     CCLabelBMFont* m_status = nullptr;
     geodecor::DecorationTemplate m_currentTemplate;
     bool m_hasReferenceTheme = false;
+    std::string m_referenceLevelString;
+    std::filesystem::path m_referencePath;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -123,7 +126,7 @@ protected:
     }
 
     bool init() {
-        if (!geode::Popup::init(360.f, 470.f))
+        if (!geode::Popup::init(360.f, 520.f))
             return false;
 
         if (m_currentTemplate.name.empty())
@@ -239,6 +242,12 @@ protected:
         );
         exportTemplate->setPosition({0.f, -237.f});
         menu->addChild(exportTemplate);
+        auto exportGmd = makeButton(
+            "Export Reference .gmd",
+            menu_selector(GeoDecorWorkspace::onExportReferenceGmd)
+        );
+        exportGmd->setPosition({0.f, -275.f});
+        menu->addChild(exportGmd);
 
         updateStatus();
 
@@ -316,14 +325,14 @@ protected:
         options.filters = {
             file::FilePickOptions::Filter {
                 .description = "Geometry Dash level files",
-                .files = { "*.gmd", "*.lvl", "*.gmd2" }
+                .files = { "*.gmd", "*.lvl" }
             }
         };
 
         async::spawn(
             file::pick(file::PickMode::OpenFile, std::move(options)),
             [self = Ref<GeoDecorWorkspace>(this)](
-                Result<std::optional<asp::fs::Path>> result
+                Result<std::optional<std::filesystem::path>> result
             ) {
                 if (!result.isOk()) {
                     self->showMessage(
@@ -337,23 +346,15 @@ protected:
                 if (!selectedPath)
                     return;
 
-                auto standardPath = selectedPath->toStdPath();
-                if (!standardPath.isOk()) {
-                    self->showMessage(
-                        "Level Import Failed",
-                        "The selected Android file path could not be converted for analysis."
-                    );
-                    return;
-                }
-
-                auto imported = geodecor::loadGmdForAnalysis(
-                    standardPath.unwrap()
-                );
+                auto imported = geodecor::loadGmdForAnalysis(*selectedPath);
                 if (!imported.ok) {
                     self->showMessage("Level Import Failed", imported.error);
                     return;
                 }
 
+                self->m_referencePath = *selectedPath;
+                self->m_referenceLevelString =
+                    std::move(imported.innerLevelString);
                 self->m_currentTemplate.theme =
                     geodecor::analyzeTheme(imported.document);
                 self->m_hasReferenceTheme = true;
@@ -399,7 +400,7 @@ protected:
         async::spawn(
             file::pick(file::PickMode::OpenFile, std::move(options)),
             [self = Ref<GeoDecorWorkspace>(this)](
-                Result<std::optional<asp::fs::Path>> result
+                Result<std::optional<std::filesystem::path>> result
             ) {
                 if (!result.isOk()) {
                     self->showMessage(
@@ -488,7 +489,7 @@ protected:
             file::pick(file::PickMode::SaveFile, std::move(options)),
             [self = Ref<GeoDecorWorkspace>(this),
              json = std::move(serialized).unwrap()](
-                Result<std::optional<asp::fs::Path>> result
+                Result<std::optional<std::filesystem::path>> result
             ) {
                 if (!result.isOk()) {
                     self->showMessage(
@@ -522,6 +523,56 @@ protected:
     // ========================================================
     // LIVE LEVEL SCANNER
     // ========================================================
+
+    void onExportReferenceGmd(CCObject*) {
+        if (!m_hasReferenceTheme || m_referenceLevelString.empty()) {
+            showMessage("No Reference Level",
+                "Import a reference level before exporting its level data.");
+            return;
+        }
+        file::FilePickOptions options;
+        options.defaultPath = std::filesystem::path("GeoDecor-Reference.gmd");
+        options.filters = {
+            file::FilePickOptions::Filter{
+                .description = "Geometry Dash GMD files",
+                .files = {"*.gmd"}
+            }
+        };
+        async::spawn(
+            file::pick(file::PickMode::SaveFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this)](
+                Result<std::optional<std::filesystem::path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage("GMD Export Failed", result.unwrapErr());
+                    return;
+                }
+                auto destination = std::move(result).unwrap();
+                if (!destination) return;
+                if (destination->lexically_normal() ==
+                    self->m_referencePath.lexically_normal()) {
+                    self->showMessage("GMD Export Failed",
+                        "Choose a different path so the reference remains unchanged.");
+                    return;
+                }
+                const auto encoded = geodecor::encodeGmdContents(
+                    self->m_referenceLevelString);
+                if (!encoded.ok) {
+                    self->showMessage("GMD Export Failed", encoded.error);
+                    return;
+                }
+                auto written = file::writeStringSafe(
+                    *destination, encoded.gmdContents);
+                if (!written) {
+                    self->showMessage("GMD Export Failed", written.unwrapErr());
+                    return;
+                }
+                self->showMessage("GMD Exported",
+                    "The analyzed level string was exported. This minimal GMD "
+                    "does not include original name, creator, description, or song metadata.");
+            }
+        );
+    }
 
     void onScanPending(CCObject*) {
         geode::createQuickPopup(
