@@ -418,7 +418,7 @@ protected:
                 if (!contents.isOk()) {
                     self->showMessage(
                         "Template Import Failed",
-                        contents.unwrapErr().toString()
+                        contents.unwrapErr()
                     );
                     return;
                 }
@@ -507,7 +507,7 @@ protected:
                 if (!written.isOk()) {
                     self->showMessage(
                         "Template Export Failed",
-                        written.unwrapErr().toString()
+                        written.unwrapErr()
                     );
                     return;
                 }
