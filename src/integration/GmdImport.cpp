@@ -50,11 +50,11 @@ GmdLoadResult loadGmdForAnalysis(const std::filesystem::path& path) {
     GmdDecodeResult decoded;
     if (extension == ".gmd") {
         auto read = file::readString(path);
-        if (!read) return {false, {}, {}, read.unwrapErr().toString()};
+        if (!read) return {false, {}, {}, read.unwrapErr()};
         decoded = decodeGmdContents(read.unwrap());
     } else {
         auto read = file::readBinary(path);
-        if (!read) return {false, {}, {}, read.unwrapErr().toString()};
+        if (!read) return {false, {}, {}, read.unwrapErr()};
         const auto& bytes = read.unwrap();
         const std::string contents(bytes.begin(), bytes.end());
         decoded = decodeGmdContents(contents, GmdContainerFormat::CompressedLvl);
