@@ -26,5 +26,5 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/AssetBundle.cpp
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
-target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB)
+target_link_libraries(${PROJECT_NAME} ZLIB::ZLIB)
 setup_geode_mod(${PROJECT_NAME})
