@@ -60,6 +60,7 @@ PngValidationResult inspectPngHeader(std::string_view bytes) {
     bool seenHeader = false;
     bool seenPalette = false;
     bool seenData = false;
+    std::uint64_t compressedDataBytes = 0;
     bool dataEnded = false;
     bool seenEnd = false;
     std::size_t offset = sig.size();
@@ -110,6 +111,7 @@ PngValidationResult inspectPngHeader(std::string_view bytes) {
             if (info.colorType == 3 && !seenPalette)
                 return fail("Indexed PNG is missing its PLTE chunk.");
             seenData = true;
+            compressedDataBytes += length;
         } else {
             if (seenData) dataEnded = true;
             const bool critical = (type[0] & 0x20u) == 0;
@@ -129,6 +131,8 @@ PngValidationResult inspectPngHeader(std::string_view bytes) {
 
     if (!seenHeader || !seenData || !seenEnd)
         return fail("PNG is missing IHDR, IDAT, or IEND.");
+    if (compressedDataBytes == 0)
+        return fail("PNG IDAT chunks contain no image data.");
     return {true, info, {}};
 }
 
