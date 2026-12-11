@@ -6,12 +6,12 @@
 #define CHECK(x) do { if (!(x)) { std::cerr << "CHECK failed: " #x << " at " << __FILE__ << ":" << __LINE__ << "\\n"; std::exit(1); } } while (false)
 
 static std::string fixture() {
-    // 1x1 RGBA PNG structure: IHDR, empty IDAT, IEND. This tests chunk
-    // framing/CRCs, not zlib pixel-stream decoding.
+    // Minimal PNG chunk fixture with a non-empty opaque IDAT payload. This tests
+    // framing/CRCs only; it does not decode the zlib pixel stream.
     const unsigned char b[] = {
         0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,
         0,0,0,0x0d,'I','H','D','R',0,0,0,1,0,0,0,1,8,6,0,0,0,0x1f,0x15,0xc4,0x89,
-        0,0,0,0,'I','D','A','T',0x35,0xaf,0x06,0x1e,
+        0,0,0,1,'I','D','A','T',0,0x28,0x38,0x7d,0xe8,
         0,0,0,0,'I','E','N','D',0xae,0x42,0x60,0x82
     };
     return std::string(reinterpret_cast<const char*>(b), sizeof(b));
