@@ -16,6 +16,7 @@
 #include "integration/GmdImport.hpp"
 #include "integration/GmdCodec.hpp"
 #include "integration/TemplateJson.hpp"
+#include "integration/AssetStore.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -242,11 +243,18 @@ protected:
         );
         exportTemplate->setPosition({0.f, -237.f});
         menu->addChild(exportTemplate);
+        auto importPng = makeButton(
+            "Import PNG Asset",
+            menu_selector(GeoDecorWorkspace::onImportPngAsset)
+        );
+        importPng->setPosition({0.f, -275.f});
+        menu->addChild(importPng);
+
         auto exportGmd = makeButton(
             "Export Reference .gmd",
             menu_selector(GeoDecorWorkspace::onExportReferenceGmd)
         );
-        exportGmd->setPosition({0.f, -275.f});
+        exportGmd->setPosition({0.f, -313.f});
         menu->addChild(exportGmd);
 
         updateStatus();
@@ -516,6 +524,74 @@ protected:
                     "Template Exported",
                     "Your GeoDecor JSON template was saved successfully."
                 );
+            }
+        );
+    }
+
+    void onImportPngAsset(CCObject*) {
+        file::FilePickOptions options;
+        options.filters = {
+            file::FilePickOptions::Filter {
+                .description = "PNG image assets",
+                .files = { "*.png" }
+            }
+        };
+
+        async::spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this)](
+                Result<std::optional<std::filesystem::path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage("PNG Import Failed", result.unwrapErr());
+                    return;
+                }
+
+                auto selectedPath = std::move(result).unwrap();
+                if (!selectedPath)
+                    return;
+
+                auto input = file::readBinary(*selectedPath);
+                if (!input.isOk()) {
+                    self->showMessage("PNG Import Failed", input.unwrapErr());
+                    return;
+                }
+
+                auto bytes = std::move(input).unwrap();
+                if (bytes.empty()) {
+                    self->showMessage("PNG Import Failed", "The selected file is empty.");
+                    return;
+                }
+
+                const auto filename = selectedPath->filename().string();
+                const auto relativePath = std::string("imports/") + filename;
+                const std::string pngBytes(
+                    reinterpret_cast<const char*>(bytes.data()),
+                    bytes.size()
+                );
+
+                const auto stored = geodecor::storePngAsset(
+                    Mod::get()->getSaveDir() / "assets",
+                    relativePath,
+                    pngBytes
+                );
+                if (!stored.ok) {
+                    self->showMessage("PNG Import Failed", stored.error);
+                    return;
+                }
+
+                const auto summary = fmt::format(
+                    "PNG stored in the private GeoDecor asset directory.\\n\\n"
+                    "Asset path: {}\\n"
+                    "Dimensions: {} x {}\\n"
+                    "File size: {} bytes\\n\\n"
+                    "The file is stored but is not yet attached to a decoration object.",
+                    relativePath,
+                    stored.info.width,
+                    stored.info.height,
+                    bytes.size()
+                );
+                self->showMessage("PNG Asset Imported", summary);
             }
         );
     }
