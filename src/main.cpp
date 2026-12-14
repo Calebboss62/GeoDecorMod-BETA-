@@ -551,6 +551,27 @@ protected:
                 if (!selectedPath)
                     return;
 
+                std::error_code sizeError;
+                if (!std::filesystem::is_regular_file(*selectedPath, sizeError) || sizeError) {
+                    self->showMessage("PNG Import Failed", "The selected path is not a regular file.");
+                    return;
+                }
+                const auto sourceSize = std::filesystem::file_size(*selectedPath, sizeError);
+                constexpr std::uintmax_t maxPngBytes = 8u * 1024u * 1024u;
+                if (sizeError || sourceSize == 0 || sourceSize > maxPngBytes) {
+                    self->showMessage("PNG Import Failed",
+                        "The selected PNG must be non-empty and no larger than 8 MiB.");
+                    return;
+                }
+
+                auto extension = selectedPath->extension().string();
+                std::transform(extension.begin(), extension.end(), extension.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (extension != ".png") {
+                    self->showMessage("PNG Import Failed", "Choose a file with a .png extension.");
+                    return;
+                }
+
                 auto input = file::readBinary(*selectedPath);
                 if (!input.isOk()) {
                     self->showMessage("PNG Import Failed", input.unwrapErr());
@@ -558,13 +579,47 @@ protected:
                 }
 
                 auto bytes = std::move(input).unwrap();
-                if (bytes.empty()) {
-                    self->showMessage("PNG Import Failed", "The selected file is empty.");
+                if (bytes.empty() || bytes.size() > maxPngBytes ||
+                    bytes.size() != sourceSize) {
+                    self->showMessage("PNG Import Failed",
+                        "The file changed while being read or exceeded the 8 MiB limit.");
                     return;
                 }
 
-                const auto filename = selectedPath->filename().string();
-                const auto relativePath = std::string("imports/") + filename;
+                auto filename = selectedPath->stem().string();
+                for (auto& character : filename) {
+                    const auto c = static_cast<unsigned char>(character);
+                    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '-' || c == '_')) {
+                        character = '_';
+                    }
+                }
+                if (filename.empty()) filename = "imported";
+
+                const auto assetRoot = Mod::get()->getSaveDir() / "assets";
+                std::string relativePath;
+                for (std::size_t suffix = 0; suffix < 10000; ++suffix) {
+                    const auto candidateName = suffix == 0
+                        ? filename + ".png"
+                        : filename + "-" + std::to_string(suffix) + ".png";
+                    const auto candidate = std::filesystem::path("imports") / candidateName;
+                    std::error_code existsError;
+                    if (!std::filesystem::exists(assetRoot / candidate, existsError) && !existsError) {
+                        relativePath = candidate.generic_string();
+                        break;
+                    }
+                    if (existsError) {
+                        self->showMessage("PNG Import Failed",
+                            "Could not inspect the managed asset directory.");
+                        return;
+                    }
+                }
+                if (relativePath.empty()) {
+                    self->showMessage("PNG Import Failed",
+                        "Could not allocate a unique name in the asset library.");
+                    return;
+                }
+
                 const std::string pngBytes(
                     reinterpret_cast<const char*>(bytes.data()),
                     bytes.size()
