@@ -18,7 +18,8 @@ int main() {
     CHECK(doc.assets[0].imageFile == "imports/star.png");
     CHECK(!attachTemplateImage(doc, 9, "imports/other.png").ok);
     CHECK(!attachTemplateImage(doc, 1, "../star.png").ok);
-    CHECK(!attachTemplateImage(doc, 1, "imports/star.png").ok);
+    // A single imported PNG may be reused by multiple decorations.
+    CHECK(attachTemplateImage(doc, 1, "imports/star.png").ok);
     CHECK(attachTemplateImage(doc, 1, "imports/halo.png").ok);
 
     const auto paths = referencedTemplateImages(doc);
