@@ -19,13 +19,6 @@ AssetCatalogResult attachTemplateImage(
         return {false, "Image path must be a safe relative PNG asset path."};
     }
 
-    for (std::size_t i = 0; i < decorationTemplate.assets.size(); ++i) {
-        if (i != decorationIndex &&
-            decorationTemplate.assets[i].imageFile == relativePngPath) {
-            return {false, "That PNG is already assigned to another decoration."};
-        }
-    }
-
     decorationTemplate.assets[decorationIndex].imageFile = relativePngPath;
     return {true, {}};
 }
