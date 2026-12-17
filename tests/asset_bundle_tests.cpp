@@ -41,6 +41,9 @@ int main() {
     CHECK(!validateAssetBundle(doc, {{"assets/glow/edge.png", "not png"}}).ok);
 
     doc.assets.push_back(referenced);
-    CHECK(!validateAssetBundle(doc, good).ok); // duplicate template reference
+    const auto sharedImage = validateAssetBundle(doc, good);
+    CHECK(sharedImage.ok); // two decorations may share one bundled PNG
+    CHECK(sharedImage.validatedFiles == 1);
+    CHECK(sharedImage.totalBytes == pngFixture().size());
     std::cout << "GeoDecor asset bundle tests passed\n";
 }
