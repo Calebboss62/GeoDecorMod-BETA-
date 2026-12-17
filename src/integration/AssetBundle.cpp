@@ -36,9 +36,10 @@ AssetBundleValidationResult validateAssetBundle(
         if (!isSafePngAssetPath(asset.imageFile)) {
             return fail("Template contains an unsafe PNG asset path.");
         }
-        if (!referenced.insert(folded(asset.imageFile)).second) {
-            return fail("Template references the same PNG path more than once.");
-        }
+        // Multiple decorations may intentionally reuse one managed image.
+        // Bundles contain each distinct file once, matching AssetCatalog's
+        // first-use de-duplication behavior.
+        referenced.insert(folded(asset.imageFile));
     }
 
     std::unordered_map<std::string, const AssetBundleFile*> supplied;
