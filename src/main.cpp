@@ -172,7 +172,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onNextBlocks)
         );
 
-        blocks->setPosition({0.f, 105.f});
+        blocks->setPosition({-86.f, 105.f});
         menu->addChild(blocks);
 
         auto glow = makeButton(
@@ -180,7 +180,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onToggleGlow)
         );
 
-        glow->setPosition({0.f, 67.f});
+        glow->setPosition({86.f, 105.f});
         menu->addChild(glow);
 
         auto style = makeButton(
@@ -188,7 +188,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onNextStyle)
         );
 
-        style->setPosition({0.f, 29.f});
+        style->setPosition({-86.f, 63.f});
         menu->addChild(style);
 
         auto intensity = makeButton(
@@ -196,7 +196,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onNextIntensity)
         );
 
-        intensity->setPosition({0.f, -9.f});
+        intensity->setPosition({86.f, 63.f});
         menu->addChild(intensity);
 
         auto preview = makeButton(
@@ -204,7 +204,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onPreview)
         );
 
-        preview->setPosition({0.f, -47.f});
+        preview->setPosition({-86.f, 21.f});
         menu->addChild(preview);
 
         auto planner = makeButton(
@@ -212,7 +212,7 @@ protected:
             menu_selector(GeoDecorWorkspace::onPlannerStatus)
         );
 
-        planner->setPosition({0.f, -85.f});
+        planner->setPosition({86.f, 21.f});
         menu->addChild(planner);
 
         // NEW: Live level scanner.
@@ -221,41 +221,48 @@ protected:
             menu_selector(GeoDecorWorkspace::onScanPending)
         );
 
-        scan->setPosition({0.f, -123.f});
+        scan->setPosition({-86.f, -21.f});
         menu->addChild(scan);
 
         auto importLevel = makeButton(
             "Import Reference Level",
             menu_selector(GeoDecorWorkspace::onImportReferenceLevel)
         );
-        importLevel->setPosition({0.f, -161.f});
+        importLevel->setPosition({86.f, -21.f});
         menu->addChild(importLevel);
 
         auto importTemplate = makeButton(
             "Import Template JSON",
             menu_selector(GeoDecorWorkspace::onImportTemplate)
         );
-        importTemplate->setPosition({0.f, -199.f});
+        importTemplate->setPosition({-86.f, -63.f});
         menu->addChild(importTemplate);
 
         auto exportTemplate = makeButton(
             "Export Template JSON",
             menu_selector(GeoDecorWorkspace::onExportTemplate)
         );
-        exportTemplate->setPosition({0.f, -237.f});
+        exportTemplate->setPosition({86.f, -63.f});
         menu->addChild(exportTemplate);
         auto importPng = makeButton(
             "Import PNG Asset",
             menu_selector(GeoDecorWorkspace::onImportPngAsset)
         );
-        importPng->setPosition({0.f, -275.f});
+        importPng->setPosition({-86.f, -105.f});
         menu->addChild(importPng);
+
+        auto browsePng = makeButton(
+            "Browse PNG Assets",
+            menu_selector(GeoDecorWorkspace::onBrowsePngAssets)
+        );
+        browsePng->setPosition({86.f, -105.f});
+        menu->addChild(browsePng);
 
         auto exportGmd = makeButton(
             "Export Reference .gmd",
             menu_selector(GeoDecorWorkspace::onExportReferenceGmd)
         );
-        exportGmd->setPosition({0.f, -313.f});
+        exportGmd->setPosition({0.f, -147.f});
         menu->addChild(exportGmd);
 
         updateStatus();
@@ -650,6 +657,90 @@ protected:
                 self->showMessage("PNG Asset Imported", summary);
             }
         );
+    }
+
+    void onBrowsePngAssets(CCObject*) {
+        const auto assetRoot = Mod::get()->getSaveDir() / "assets";
+        std::error_code ec;
+        if (!std::filesystem::exists(assetRoot, ec)) {
+            showMessage("PNG Asset Library",
+                "No imported PNG assets yet. Use Import PNG Asset first.");
+            return;
+        }
+        if (ec || !std::filesystem::is_directory(assetRoot, ec) || ec) {
+            showMessage("PNG Asset Library",
+                "The managed asset directory could not be inspected.");
+            return;
+        }
+
+        std::vector<std::string> entries;
+        std::size_t totalPngs = 0;
+        std::filesystem::recursive_directory_iterator iterator(
+            assetRoot, std::filesystem::directory_options::skip_permission_denied, ec
+        );
+        const std::filesystem::recursive_directory_iterator end;
+        while (iterator != end && !ec) {
+            const auto entry = *iterator;
+            std::error_code entryError;
+            if (entry.is_symlink(entryError)) {
+                if (entry.is_directory(entryError))
+                    iterator.disable_recursion_pending();
+            } else if (!entryError && entry.is_regular_file(entryError) && !entryError) {
+                auto extension = entry.path().extension().string();
+                std::transform(extension.begin(), extension.end(), extension.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (extension == ".png") {
+                    ++totalPngs;
+                    if (entries.size() < 30) {
+                        const auto relative = std::filesystem::relative(
+                            entry.path(), assetRoot, entryError
+                        );
+                        if (!entryError) {
+                            const auto managedPath = relative.generic_string();
+                            const auto image = geodecor::readPngAsset(
+                                assetRoot, managedPath
+                            );
+                            if (image.ok) {
+                                entries.push_back(fmt::format(
+                                    "{}  ({} x {}, {} bytes)",
+                                    managedPath,
+                                    image.info.width,
+                                    image.info.height,
+                                    image.bytes.size()
+                                ));
+                            } else {
+                                entries.push_back(managedPath + "  (validation failed)");
+                            }
+                        }
+                    }
+                }
+            }
+            iterator.increment(ec);
+        }
+
+        if (ec) {
+            showMessage("PNG Asset Library",
+                "The asset directory could not be completely enumerated.");
+            return;
+        }
+        if (totalPngs == 0) {
+            showMessage("PNG Asset Library",
+                "No PNG assets were found. Import a PNG to begin your library.");
+            return;
+        }
+
+        std::string summary = fmt::format(
+            "Managed PNG assets: {}\nShowing up to 30 entries.\n\n",
+            totalPngs
+        );
+        for (const auto& entry : entries)
+            summary += entry + "\n";
+        if (totalPngs > entries.size())
+            summary += fmt::format("\n{} additional file(s) not shown.",
+                totalPngs - entries.size());
+        summary += "\n\nThis is a read-only library view. Template assignment is the next step.";
+
+        showMessage("PNG Asset Library", summary);
     }
 
     // ========================================================
