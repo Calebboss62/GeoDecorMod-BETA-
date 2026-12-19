@@ -17,6 +17,7 @@
 #include "integration/GmdCodec.hpp"
 #include "integration/TemplateJson.hpp"
 #include "integration/AssetStore.hpp"
+#include "integration/AssetCatalog.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -44,6 +45,7 @@ protected:
     bool m_hasReferenceTheme = false;
     std::string m_referenceLevelString;
     std::filesystem::path m_referencePath;
+    std::size_t m_selectedDecorationIndex = 0;
 
     static constexpr const char* BLOCK_SETS[] = {
         "All Blocks",
@@ -264,6 +266,20 @@ protected:
         );
         exportGmd->setPosition({0.f, -147.f});
         menu->addChild(exportGmd);
+
+        auto nextDecoration = makeButton(
+            "Next Decoration Slot",
+            menu_selector(GeoDecorWorkspace::onNextDecorationSlot)
+        );
+        nextDecoration->setPosition({-86.f, -189.f});
+        menu->addChild(nextDecoration);
+
+        auto assignPng = makeButton(
+            "Assign PNG to Slot",
+            menu_selector(GeoDecorWorkspace::onAssignPngToTemplate)
+        );
+        assignPng->setPosition({86.f, -189.f});
+        menu->addChild(assignPng);
 
         updateStatus();
 
@@ -741,6 +757,100 @@ protected:
         summary += "\n\nThis is a read-only library view. Template assignment is the next step.";
 
         showMessage("PNG Asset Library", summary);
+    }
+
+    void onNextDecorationSlot(CCObject*) {
+        if (m_currentTemplate.assets.empty()) {
+            showMessage("No Decoration Slots",
+                "Import or create a template containing at least one decoration asset first.");
+            return;
+        }
+        m_selectedDecorationIndex =
+            (m_selectedDecorationIndex + 1) % m_currentTemplate.assets.size();
+        const auto& asset = m_currentTemplate.assets[m_selectedDecorationIndex];
+        showMessage("Selected Decoration Slot", fmt::format(
+            "Slot {} of {}\nObject ID: {}\nCurrent PNG: {}",
+            m_selectedDecorationIndex + 1,
+            m_currentTemplate.assets.size(),
+            asset.objectId,
+            asset.imageFile.empty() ? "(none)" : asset.imageFile
+        ));
+    }
+
+    void onAssignPngToTemplate(CCObject*) {
+        if (m_currentTemplate.assets.empty()) {
+            showMessage("No Decoration Slots",
+                "Import or create a template containing at least one decoration asset first.");
+            return;
+        }
+
+        const auto assetRoot = Mod::get()->getSaveDir() / "assets";
+        std::error_code ec;
+        if (!std::filesystem::is_directory(assetRoot, ec) || ec) {
+            showMessage("PNG Asset Library",
+                "No managed PNG library was found. Import a PNG asset first.");
+            return;
+        }
+
+        file::FilePickOptions options;
+        options.defaultPath = assetRoot;
+        options.filters = {
+            file::FilePickOptions::Filter {
+                .description = "Managed PNG assets",
+                .files = { "*.png" }
+            }
+        };
+
+        async::spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [self = Ref<GeoDecorWorkspace>(this), assetRoot](
+                Result<std::optional<std::filesystem::path>> result
+            ) {
+                if (!result.isOk()) {
+                    self->showMessage("PNG Assignment Failed", result.unwrapErr());
+                    return;
+                }
+
+                auto selectedPath = std::move(result).unwrap();
+                if (!selectedPath)
+                    return;
+
+                std::error_code relativeError;
+                const auto relative = std::filesystem::relative(
+                    *selectedPath, assetRoot, relativeError
+                );
+                if (relativeError || relative.empty() || relative.is_absolute()) {
+                    self->showMessage("PNG Assignment Failed",
+                        "Choose an image from GeoDecor's managed asset directory.");
+                    return;
+                }
+
+                const auto relativePath = relative.generic_string();
+                const auto image = geodecor::readPngAsset(assetRoot, relativePath);
+                if (!image.ok) {
+                    self->showMessage("PNG Assignment Failed", image.error);
+                    return;
+                }
+
+                const auto attached = geodecor::attachTemplateImage(
+                    self->m_currentTemplate,
+                    self->m_selectedDecorationIndex,
+                    relativePath
+                );
+                if (!attached.ok) {
+                    self->showMessage("PNG Assignment Failed", attached.error);
+                    return;
+                }
+
+                self->showMessage("PNG Assigned",
+                    fmt::format(
+                        "Assigned {} to decoration slot {}.\n\n"
+                        "Export Template JSON to save this reference.",
+                        relativePath,
+                        self->m_selectedDecorationIndex + 1
+                    ));
+            }
+        );
     }
 
     // ========================================================
