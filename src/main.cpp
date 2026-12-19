@@ -467,6 +467,7 @@ protected:
                 }
 
                 self->m_currentTemplate = std::move(parsed).unwrap();
+                self->m_selectedDecorationIndex = 0;
                 self->m_blockSet = static_cast<int>(
                     self->m_currentTemplate.settings.blockSet
                 );
