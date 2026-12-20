@@ -31,26 +31,36 @@ AssetBundleValidationResult validateAssetBundle(
     }
 
     std::unordered_set<std::string> referenced;
+    std::unordered_set<std::string> foldedReferences;
     for (const auto& asset : decorationTemplate.assets) {
         if (asset.imageFile.empty()) continue;
         if (!isSafePngAssetPath(asset.imageFile)) {
             return fail("Template contains an unsafe PNG asset path.");
         }
         // Multiple decorations may intentionally reuse one managed image.
-        // Bundles contain each distinct file once, matching AssetCatalog's
-        // first-use de-duplication behavior.
-        referenced.insert(folded(asset.imageFile));
+        // Reject case-only aliases because they are ambiguous on Android.
+        if (!foldedReferences.insert(folded(asset.imageFile)).second &&
+            referenced.find(asset.imageFile) == referenced.end()) {
+            return fail("Template contains case-colliding PNG references.");
+        }
+        referenced.insert(asset.imageFile);
     }
 
+    // Android app storage is case-sensitive. Keep exact paths for lookup,
+    // while separately rejecting case-only collisions for portability.
     std::unordered_map<std::string, const AssetBundleFile*> supplied;
+    std::unordered_set<std::string> foldedPaths;
     std::size_t totalBytes = 0;
     for (const auto& file : files) {
         if (!isSafePngAssetPath(file.path)) {
             return fail("Bundle contains an unsafe PNG path.");
         }
-        const auto key = folded(file.path);
-        if (!supplied.emplace(key, &file).second) {
+        const auto foldedPath = folded(file.path);
+        if (!foldedPaths.insert(foldedPath).second) {
             return fail("Bundle contains duplicate paths (case-insensitive).");
+        }
+        if (!supplied.emplace(file.path, &file).second) {
+            return fail("Bundle contains duplicate paths.");
         }
         if (file.bytes.size() > kMaxTotalBytes - totalBytes) {
             return fail("Asset bundle exceeds the 32 MiB total size limit.");
@@ -67,7 +77,7 @@ AssetBundleValidationResult validateAssetBundle(
     }
     for (const auto& path : referenced) {
         if (supplied.find(path) == supplied.end()) {
-            return fail("A template-referenced PNG is missing from the bundle.");
+            return fail("A template-referenced PNG is missing from the bundle (paths are case-sensitive).");
         }
     }
 
