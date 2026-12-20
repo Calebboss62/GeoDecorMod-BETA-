@@ -33,6 +33,7 @@ int main() {
 
     CHECK(!validateAssetBundle(doc, {}).ok); // missing reference
     CHECK(!validateAssetBundle(doc, {{"assets/other.png", pngFixture()}}).ok); // unreferenced
+    CHECK(!validateAssetBundle(doc, {{"ASSETS/GLOW/EDGE.PNG", pngFixture()}}).ok); // Android paths are case-sensitive
     CHECK(!validateAssetBundle(doc, {{"../edge.png", pngFixture()}}).ok);
     CHECK(!validateAssetBundle(doc, {
         {"assets/glow/edge.png", pngFixture()},
