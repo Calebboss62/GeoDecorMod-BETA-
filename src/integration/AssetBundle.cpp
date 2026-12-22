@@ -8,6 +8,7 @@
 namespace geodecor {
 namespace {
 constexpr std::size_t kMaxFiles = 256;
+constexpr std::size_t kMaxPngBytes = 8u * 1024u * 1024u;
 constexpr std::size_t kMaxTotalBytes = 32u * 1024u * 1024u;
 
 std::string folded(std::string_view value) {
@@ -61,6 +62,9 @@ AssetBundleValidationResult validateAssetBundle(
         }
         if (!supplied.emplace(file.path, &file).second) {
             return fail("Bundle contains duplicate paths.");
+        }
+        if (file.bytes.size() > kMaxPngBytes) {
+            return fail("An asset PNG exceeds the 8 MiB per-file limit.");
         }
         if (file.bytes.size() > kMaxTotalBytes - totalBytes) {
             return fail("Asset bundle exceeds the 32 MiB total size limit.");
