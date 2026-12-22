@@ -40,6 +40,12 @@ int main() {
         {"ASSETS/GLOW/EDGE.PNG", pngFixture()}
     }).ok); // case-insensitive duplicate
     CHECK(!validateAssetBundle(doc, {{"assets/glow/edge.png", "not png"}}).ok);
+    
+    std::string oversizedPng = pngFixture();
+    oversizedPng.resize(8u * 1024u * 1024u + 1u, 'x');
+    const auto oversized = validateAssetBundle(doc, {{"assets/glow/edge.png", oversizedPng}});
+    CHECK(!oversized.ok);
+    CHECK(oversized.error.find("8 MiB") != std::string::npos);
 
     doc.assets.push_back(referenced);
     const auto sharedImage = validateAssetBundle(doc, good);
