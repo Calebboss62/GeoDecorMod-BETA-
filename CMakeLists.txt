@@ -24,6 +24,7 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/TemplateJson.cpp
     src/integration/PngAsset.cpp
     src/integration/AssetBundle.cpp
+    src/integration/AssetBundleManifest.cpp
     src/integration/AssetStore.cpp
     src/integration/AssetCatalog.cpp
 )
