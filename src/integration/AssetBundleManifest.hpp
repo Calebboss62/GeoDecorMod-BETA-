@@ -3,7 +3,9 @@
 #include "AssetBundle.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace geodecor {
@@ -25,13 +27,15 @@ struct AssetBundleManifestResult {
     std::string error;
 };
 
-// Validates manifest metadata against the already-read template and bundle
-// files. SHA-256 values are syntax-checked here; digest verification is a
-// separate operation and must happen before accepting an imported bundle.
+using AssetBundleDigestFunction = std::function<std::string(std::string_view)>;
+
+// Validates metadata and verifies each supplied file using the digest function.
+// Production callers should pass geodeAssetSha256; tests can inject a known digest.
 AssetBundleManifestResult validateAssetBundleManifest(
     const AssetBundleManifest& manifest,
     const DecorationTemplate& decorationTemplate,
-    const std::vector<AssetBundleFile>& files
+    const std::vector<AssetBundleFile>& files,
+    const AssetBundleDigestFunction& digest
 );
 
 } // namespace geodecor
