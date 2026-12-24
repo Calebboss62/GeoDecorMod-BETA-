@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.29)
 project(GeoDecorStudio VERSION 0.2.0 LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 find_package(ZLIB REQUIRED)
@@ -25,9 +25,10 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/PngAsset.cpp
     src/integration/AssetBundle.cpp
     src/integration/AssetBundleManifest.cpp
+    src/integration/GeodeAssetBundleHash.cpp
     src/integration/AssetStore.cpp
     src/integration/AssetCatalog.cpp
 )
-target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_link_libraries(${PROJECT_NAME} ZLIB::ZLIB)
 setup_geode_mod(${PROJECT_NAME})
