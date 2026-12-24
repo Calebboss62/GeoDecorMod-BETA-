@@ -27,35 +27,44 @@ int main() {
 
     const auto png = pngFixture();
     const std::vector<AssetBundleFile> files{{asset.imageFile, png}};
-    AssetBundleManifest manifest;
-    manifest.assets.push_back({asset.imageFile, png.size(),
-        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"});
+    const std::string expected = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const AssetBundleDigestFunction knownDigest = [expected](std::string_view) {
+        return expected;
+    };
+    const AssetBundleDigestFunction wrongDigest = [](std::string_view) {
+        return std::string(64, '0');
+    };
 
-    CHECK(validateAssetBundleManifest(manifest, doc, files).ok);
+    AssetBundleManifest manifest;
+    manifest.assets.push_back({asset.imageFile, png.size(), expected});
+
+    CHECK(validateAssetBundleManifest(manifest, doc, files, knownDigest).ok);
+    CHECK(!validateAssetBundleManifest(manifest, doc, files, wrongDigest).ok);
+    CHECK(!validateAssetBundleManifest(manifest, doc, files, {}).ok);
 
     auto bad = manifest;
     bad.formatVersion = 2;
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     bad = manifest;
     bad.templatePath = "../template.json";
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     bad = manifest;
     bad.assets[0].sizeBytes++;
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     bad = manifest;
     bad.assets[0].sha256 = "not-a-digest";
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     bad = manifest;
     bad.assets[0].path = "assets/missing.png";
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     bad = manifest;
     bad.assets.push_back(bad.assets.front());
-    CHECK(!validateAssetBundleManifest(bad, doc, files).ok);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
     std::cout << "GeoDecor asset bundle manifest tests passed\n";
 }
