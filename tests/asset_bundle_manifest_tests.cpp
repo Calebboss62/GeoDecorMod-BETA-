@@ -20,13 +20,20 @@ static std::string pngFixture() {
 int main() {
     using namespace geodecor;
     DecorationTemplate doc;
-    DecorationAsset asset;
-    asset.objectId = 1;
-    asset.imageFile = "assets/glow/edge.png";
-    doc.assets.push_back(asset);
+    DecorationAsset first;
+    first.objectId = 1;
+    first.imageFile = "assets/glow/edge.png";
+    DecorationAsset second;
+    second.objectId = 2;
+    second.imageFile = "assets/patterns/stars.png";
+    doc.assets = {first, second};
 
     const auto png = pngFixture();
-    const std::vector<AssetBundleFile> files{{asset.imageFile, png}};
+    // Deliberately reverse input order; manifest output must be sorted.
+    const std::vector<AssetBundleFile> files{
+        {second.imageFile, png},
+        {first.imageFile, png}
+    };
     const std::string expected = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const AssetBundleDigestFunction knownDigest = [expected](std::string_view) {
         return expected;
@@ -35,34 +42,50 @@ int main() {
         return std::string(64, '0');
     };
 
-    AssetBundleManifest manifest;
-    manifest.assets.push_back({asset.imageFile, png.size(), expected});
+    const auto built = buildAssetBundleManifest(doc, files, knownDigest);
+    CHECK(built.ok);
+    CHECK(built.manifest.formatVersion == 1);
+    CHECK(built.manifest.templatePath == "template.json");
+    CHECK(built.manifest.assets.size() == 2);
+    CHECK(built.manifest.assets[0].path == "assets/glow/edge.png");
+    CHECK(built.manifest.assets[1].path == "assets/patterns/stars.png");
+    CHECK(built.manifest.assets[0].sizeBytes == png.size());
+    CHECK(built.manifest.assets[0].sha256 == expected);
+    CHECK(validateAssetBundleManifest(built.manifest, doc, files, knownDigest).ok);
 
-    CHECK(validateAssetBundleManifest(manifest, doc, files, knownDigest).ok);
-    CHECK(!validateAssetBundleManifest(manifest, doc, files, wrongDigest).ok);
-    CHECK(!validateAssetBundleManifest(manifest, doc, files, {}).ok);
+    CHECK(!buildAssetBundleManifest(doc, files, {}).ok);
+    const AssetBundleDigestFunction malformedDigest = [](std::string_view) {
+        return std::string("bad");
+    };
+    CHECK(!buildAssetBundleManifest(doc, files, malformedDigest).ok);
+    CHECK(!validateAssetBundleManifest(built.manifest, doc, files, wrongDigest).ok);
+    CHECK(!validateAssetBundleManifest(built.manifest, doc, files, {}).ok);
 
-    auto bad = manifest;
+    auto bad = built.manifest;
     bad.formatVersion = 2;
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
-    bad = manifest;
+    bad = built.manifest;
     bad.templatePath = "../template.json";
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
-    bad = manifest;
+    bad = built.manifest;
     bad.assets[0].sizeBytes++;
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
-    bad = manifest;
+    bad = built.manifest;
     bad.assets[0].sha256 = "not-a-digest";
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
-    bad = manifest;
+    bad = built.manifest;
     bad.assets[0].path = "assets/missing.png";
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
-    bad = manifest;
+    bad = built.manifest;
+    std::swap(bad.assets[0], bad.assets[1]);
+    CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
+
+    bad = built.manifest;
     bad.assets.push_back(bad.assets.front());
     CHECK(!validateAssetBundleManifest(bad, doc, files, knownDigest).ok);
 
