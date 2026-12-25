@@ -16,6 +16,57 @@ bool isSha256(std::string_view value) {
 }
 } // namespace
 
+AssetBundleManifestBuildResult buildAssetBundleManifest(
+    const DecorationTemplate& decorationTemplate,
+    const std::vector<AssetBundleFile>& files,
+    const AssetBundleDigestFunction& digest
+) {
+    auto fail = [](const char* message) {
+        return AssetBundleManifestBuildResult{false, {}, message};
+    };
+
+    if (!digest)
+        return fail("No SHA-256 digest provider was supplied.");
+
+    const auto bundle = validateAssetBundle(decorationTemplate, files);
+    if (!bundle.ok)
+        return fail("Asset bundle validation failed.");
+
+    std::unordered_map<std::string, const AssetBundleFile*> supplied;
+    for (const auto& file : files)
+        supplied.emplace(file.path, &file);
+
+    std::unordered_set<std::string> uniquePaths;
+    for (const auto& asset : decorationTemplate.assets) {
+        if (!asset.imageFile.empty())
+            uniquePaths.insert(asset.imageFile);
+    }
+
+    std::vector<std::string> sortedPaths(uniquePaths.begin(), uniquePaths.end());
+    std::sort(sortedPaths.begin(), sortedPaths.end());
+
+    AssetBundleManifest manifest;
+    manifest.assets.reserve(sortedPaths.size());
+    for (const auto& path : sortedPaths) {
+        const auto found = supplied.find(path);
+        if (found == supplied.end())
+            return fail("A template-referenced PNG is missing from the bundle.");
+
+        const auto& bytes = found->second->bytes;
+        const auto checksum = digest(std::string_view(bytes.data(), bytes.size()));
+        if (!isSha256(checksum))
+            return fail("SHA-256 provider returned an invalid digest.");
+
+        manifest.assets.push_back({
+            path,
+            static_cast<std::uint64_t>(bytes.size()),
+            checksum
+        });
+    }
+
+    return {true, std::move(manifest), {}};
+}
+
 AssetBundleManifestResult validateAssetBundleManifest(
     const AssetBundleManifest& manifest,
     const DecorationTemplate& decorationTemplate,
@@ -46,11 +97,15 @@ AssetBundleManifestResult validateAssetBundleManifest(
         supplied.emplace(file.path, &file);
 
     std::unordered_set<std::string> seen;
+    std::string previousPath;
     for (const auto& entry : manifest.assets) {
         if (!isSafePngAssetPath(entry.path))
             return fail("Manifest contains an unsafe PNG path.");
         if (!seen.insert(entry.path).second)
             return fail("Manifest contains a duplicate asset path.");
+        if (!previousPath.empty() && entry.path <= previousPath)
+            return fail("Manifest asset paths are not in deterministic bytewise order.");
+        previousPath = entry.path;
         if (!isSha256(entry.sha256))
             return fail("Manifest contains an invalid SHA-256 value.");
 
