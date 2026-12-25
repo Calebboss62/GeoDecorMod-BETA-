@@ -27,7 +27,21 @@ struct AssetBundleManifestResult {
     std::string error;
 };
 
+struct AssetBundleManifestBuildResult {
+    bool ok = false;
+    AssetBundleManifest manifest;
+    std::string error;
+};
+
 using AssetBundleDigestFunction = std::function<std::string(std::string_view)>;
+
+// Builds a deterministic manifest from exactly the unique PNG files referenced
+// by the template. Entries are sorted by bytewise path order.
+AssetBundleManifestBuildResult buildAssetBundleManifest(
+    const DecorationTemplate& decorationTemplate,
+    const std::vector<AssetBundleFile>& files,
+    const AssetBundleDigestFunction& digest
+);
 
 // Validates metadata and verifies each supplied file using the digest function.
 // Production callers should pass geodeAssetSha256; tests can inject a known digest.
