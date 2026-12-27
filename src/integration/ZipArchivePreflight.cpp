@@ -85,9 +85,22 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
             return fail("Encrypted or unsupported ZIP compression is not allowed.");
         if (compressed == 0xffffffffu || expanded == 0xffffffffu || localOffset == 0xffffffffu)
             return fail("ZIP64 entry is not supported.");
-        if (localOffset > archive.size() || archive.size() - localOffset < 30 ||
+        if (localOffset > cdOffset || cdOffset - localOffset < 30 ||
             u32(archive, localOffset) != kLocal)
             return fail("ZIP local file header is invalid.");
+        const auto localFlags = u16(archive, localOffset + 6);
+        const auto localMethod = u16(archive, localOffset + 8);
+        const auto localNameLen = u16(archive, localOffset + 26);
+        const auto localExtraLen = u16(archive, localOffset + 28);
+        const std::size_t localHeaderBytes = 30u + localNameLen + localExtraLen;
+        if (localFlags != flags || localMethod != method ||
+            localHeaderBytes > cdOffset - localOffset ||
+            localNameLen != nameLen ||
+            archive.substr(localOffset + 30, localNameLen) != name)
+            return fail("ZIP local and central directory headers disagree.");
+        const auto dataOffset = static_cast<std::size_t>(localOffset) + localHeaderBytes;
+        if (compressed > cdOffset - dataOffset)
+            return fail("ZIP compressed entry data exceeds archive bounds.");
         if (!safeName(name)) return fail("ZIP contains an unsafe or unexpected entry path.");
         if (name.rfind("assets/", 0) == 0 && expanded > kMaxPng)
             return fail("A ZIP PNG entry exceeds 8 MiB.");
