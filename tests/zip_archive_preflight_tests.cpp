@@ -21,7 +21,7 @@ std::string oneEntryZip(const std::string& name, std::uint32_t expanded = 4) {
     const auto cdOffset = static_cast<std::uint32_t>(out.size());
     put32(out, 0x02014b50); put16(out, 20); put16(out, 20); put16(out, 0);
     put16(out, 0); put16(out, 0); put16(out, 0); put32(out, 0);
-    put32(out, expanded); put32(out, expanded); put16(out, static_cast<std::uint16_t>(name.size()));
+    put32(out, 0); put32(out, expanded); put16(out, static_cast<std::uint16_t>(name.size()));
     put16(out, 0); put16(out, 0); put16(out, 0); put16(out, 0); put32(out, 0); put32(out, 0);
     out += name;
     const auto cdSize = static_cast<std::uint32_t>(out.size()) - cdOffset;
