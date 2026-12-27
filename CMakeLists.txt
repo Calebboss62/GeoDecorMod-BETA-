@@ -26,6 +26,7 @@ add_library(${PROJECT_NAME} SHARED
     src/integration/AssetBundle.cpp
     src/integration/AssetBundleManifest.cpp
     src/integration/AssetBundleManifestJson.cpp
+    src/integration/ZipArchivePreflight.cpp
     src/integration/GeodeAssetBundleHash.cpp
     src/integration/AssetStore.cpp
     src/integration/AssetCatalog.cpp
