@@ -98,6 +98,14 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
             localNameLen != nameLen ||
             archive.substr(localOffset + 30, localNameLen) != name)
             return fail("ZIP local and central directory headers disagree.");
+        // When bit 3 is clear, the local header must carry the same CRC and
+        // sizes as the central directory. With bit 3 set, a data descriptor
+        // follows the compressed payload and these local fields may be zero.
+        if ((flags & 0x0008u) == 0 &&
+            (u32(archive, localOffset + 14) != u32(archive, cursor + 16) ||
+             u32(archive, localOffset + 18) != compressed ||
+             u32(archive, localOffset + 22) != expanded))
+            return fail("ZIP local CRC or sizes disagree with the central directory.");
         const auto dataOffset = static_cast<std::size_t>(localOffset) + localHeaderBytes;
         if (compressed > cdOffset - dataOffset)
             return fail("ZIP compressed entry data exceeds archive bounds.");
