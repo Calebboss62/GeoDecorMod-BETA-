@@ -1,14 +1,16 @@
 #include "ZipArchivePreflight.hpp"
 
 #include <algorithm>
-#include <limits>
+#include <cstdint>
+#include <set>
+#include <string>
 
 namespace geodecor {
 namespace {
 constexpr std::uint32_t kLocal = 0x04034b50;
 constexpr std::uint32_t kCentral = 0x02014b50;
 constexpr std::uint32_t kEnd = 0x06054b50;
-constexpr std::size_t kMaxEntries = 258; // manifest + template + 256 PNGs
+constexpr std::size_t kMaxEntries = 258;
 constexpr std::size_t kMaxPng = 8u * 1024u * 1024u;
 constexpr std::size_t kMaxTotal = 34u * 1024u * 1024u;
 
@@ -20,6 +22,14 @@ std::uint16_t u16(std::string_view s, std::size_t p) {
 std::uint32_t u32(std::string_view s, std::size_t p) {
     return static_cast<std::uint32_t>(u16(s, p)) |
         (static_cast<std::uint32_t>(u16(s, p + 2)) << 16);
+}
+std::string foldedName(std::string_view name) {
+    std::string result(name);
+    for (auto& ch : result) {
+        const auto byte = static_cast<unsigned char>(ch);
+        if (byte >= 'A' && byte <= 'Z') ch = static_cast<char>(byte + ('a' - 'A'));
+    }
+    return result;
 }
 bool safeName(std::string_view name) {
     if (name.empty() || name.front() == '/' || name.find('\\') != name.npos ||
@@ -67,6 +77,7 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
 
     std::size_t cursor = cdOffset;
     std::size_t total = 0;
+    std::set<std::string> names;
     for (std::size_t i = 0; i < count; ++i) {
         if (cursor > eocd || eocd - cursor < 46 || u32(archive, cursor) != kCentral)
             return fail("ZIP central directory entry is malformed.");
@@ -81,6 +92,9 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
         const std::size_t record = 46u + nameLen + extraLen + commentLen;
         if (record > eocd - cursor) return fail("ZIP central directory entry exceeds its bounds.");
         const auto name = archive.substr(cursor + 46, nameLen);
+        if (!safeName(name)) return fail("ZIP contains an unsafe or unexpected entry path.");
+        if (!names.insert(foldedName(name)).second)
+            return fail("ZIP contains duplicate or case-colliding entry paths.");
         if ((flags & 1u) != 0 || (method != 0 && method != 8))
             return fail("Encrypted or unsupported ZIP compression is not allowed.");
         if (compressed == 0xffffffffu || expanded == 0xffffffffu || localOffset == 0xffffffffu)
@@ -98,18 +112,14 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
             localNameLen != nameLen ||
             archive.substr(localOffset + 30, localNameLen) != name)
             return fail("ZIP local and central directory headers disagree.");
-        // When bit 3 is clear, the local header must carry the same CRC and
-        // sizes as the central directory. With bit 3 set, a data descriptor
-        // follows the compressed payload and these local fields may be zero.
         if ((flags & 0x0008u) == 0 &&
             (u32(archive, localOffset + 14) != u32(archive, cursor + 16) ||
              u32(archive, localOffset + 18) != compressed ||
              u32(archive, localOffset + 22) != expanded))
             return fail("ZIP local CRC or sizes disagree with the central directory.");
         const auto dataOffset = static_cast<std::size_t>(localOffset) + localHeaderBytes;
-        if (compressed > cdOffset - dataOffset)
+        if (dataOffset > cdOffset || compressed > cdOffset - dataOffset)
             return fail("ZIP compressed entry data exceeds archive bounds.");
-        if (!safeName(name)) return fail("ZIP contains an unsafe or unexpected entry path.");
         if (name.rfind("assets/", 0) == 0 && expanded > kMaxPng)
             return fail("A ZIP PNG entry exceeds 8 MiB.");
         if (name == "manifest.json" && expanded > 256u * 1024u)
