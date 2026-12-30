@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace geodecor {
 namespace {
@@ -78,6 +80,7 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
     std::size_t cursor = cdOffset;
     std::size_t total = 0;
     std::set<std::string> names;
+    std::vector<std::pair<std::size_t, std::size_t>> localRanges;
     for (std::size_t i = 0; i < count; ++i) {
         if (cursor > eocd || eocd - cursor < 46 || u32(archive, cursor) != kCentral)
             return fail("ZIP central directory entry is malformed.");
@@ -120,6 +123,24 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
         const auto dataOffset = static_cast<std::size_t>(localOffset) + localHeaderBytes;
         if (dataOffset > cdOffset || compressed > cdOffset - dataOffset)
             return fail("ZIP compressed entry data exceeds archive bounds.");
+
+        // A data descriptor follows the compressed bytes when general-purpose
+        // bit 3 is set. Accept the optional signature, but verify all values.
+        auto entryEnd = dataOffset + compressed;
+        if ((flags & 0x0008u) != 0) {
+            if (entryEnd > cdOffset || cdOffset - entryEnd < 12)
+                return fail("ZIP data descriptor exceeds archive bounds.");
+            if (cdOffset - entryEnd >= 4 && u32(archive, entryEnd) == 0x08074b50u)
+                entryEnd += 4;
+            if (entryEnd > cdOffset || cdOffset - entryEnd < 12 ||
+                u32(archive, entryEnd) != u32(archive, cursor + 16) ||
+                u32(archive, entryEnd + 4) != compressed ||
+                u32(archive, entryEnd + 8) != expanded)
+                return fail("ZIP data descriptor disagrees with the central directory.");
+            entryEnd += 12;
+        }
+        localRanges.emplace_back(localOffset, entryEnd);
+
         if (name.rfind("assets/", 0) == 0 && expanded > kMaxPng)
             return fail("A ZIP PNG entry exceeds 8 MiB.");
         if (name == "manifest.json" && expanded > 256u * 1024u)
@@ -131,6 +152,15 @@ ZipPreflightResult preflightAssetBundleZip(std::string_view archive) {
         cursor += record;
     }
     if (cursor != eocd) return fail("ZIP central directory size does not match its entries.");
+
+    // Each local header, payload and optional descriptor must occupy a
+    // disjoint region before the central directory. This rejects aliasing and
+    // overlapping-entry layouts before any decompression takes place.
+    std::sort(localRanges.begin(), localRanges.end());
+    for (std::size_t i = 1; i < localRanges.size(); ++i) {
+        if (localRanges[i].first < localRanges[i - 1].second)
+            return fail("ZIP local entries overlap.");
+    }
     return {true, count, total, {}};
 }
 
