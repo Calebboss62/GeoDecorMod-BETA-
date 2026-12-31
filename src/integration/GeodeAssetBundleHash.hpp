@@ -5,7 +5,7 @@
 
 namespace geodecor {
 
-// Uses Geode's exported SHA-256 implementation (available in the 5.9+ SDK).
+// Portable SHA-256 implementation; intentionally avoids SDK-version-specific crypto headers.
 std::string geodeAssetSha256(std::string_view bytes);
 
 } // namespace geodecor
