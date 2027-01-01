@@ -126,9 +126,8 @@ DecorationGenerationReport generateDecorationProposals(
             bool blocked = false;
 
             for (const auto& position : occupied) {
-                if (position.sourceIndex == candidate.objectIndex)
-                    continue;
-
+                // The source object itself is occupied too: decorations must
+                // clear their source as well as every other gameplay/layout object.
                 if (tooClose(
                     x,
                     y,
