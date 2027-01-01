@@ -167,6 +167,19 @@ int main() {
 
     CHECK(invalidGeneration.proposedDecorations == 0);
 
+    // A proposal must not overlap the source object it decorates.
+    std::vector<DecorationAsset> overlappingCatalog = {
+        {701, DecorationStyle::Modern, "detail", 0.0, 0.0, 12.0, false, ""}
+    };
+    auto overlapGeneration = generateDecorationProposals(
+        parsed.document,
+        enginePlan,
+        overlappingCatalog,
+        20.0
+    );
+    CHECK(overlapGeneration.proposedDecorations == 0);
+    CHECK(overlapGeneration.blockedByClearance == 3);
+
     // Parser error handling tests.
     auto malformed = parseInnerLevelString("kA1,1;1,1,2,0,3;");
     CHECK(!malformed.ok);
